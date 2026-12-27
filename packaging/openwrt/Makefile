@@ -1,7 +1,7 @@
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=luci-app-vpn-selector
-PKG_VERSION:=1.0.4
+PKG_VERSION:=1.0.5
 PKG_RELEASE:=1
 PKG_BUILD_DEPENDS:=luci-base/host
 PKG_BUILD_DIR:=$(BUILD_DIR)/$(PKG_NAME)-$(PKG_VERSION)
@@ -13,7 +13,8 @@ define Package/luci-app-vpn-selector
   CATEGORY:=LuCI
   SUBMENU:=3. Applications
   TITLE:=VPN Selector
-  DEPENDS:=@USE_APK @aarch64 +luci-base +rpcd +ucode +ucode-mod-fs +ucode-mod-digest +ucode-mod-uci +curl +ca-bundle +jq +flock
+  PKGARCH:=all
+  DEPENDS:=@USE_APK +luci-base +rpcd +ucode +ucode-mod-fs +ucode-mod-digest +ucode-mod-uci +curl +ca-bundle +jq +flock
 endef
 
 define Package/luci-app-vpn-selector/description
@@ -52,7 +53,7 @@ define Package/luci-app-vpn-selector/install
 	$(INSTALL_DIR) $(1)/usr/share/luci/menu.d $(1)/usr/share/rpcd/acl.d
 	$(INSTALL_DIR) $(1)/www/luci-static/resources/view/vpn-selector
 	$(INSTALL_BIN) ./files/usr/libexec/vpn-selector/worker $(1)/usr/libexec/vpn-selector/
-	$(INSTALL_BIN) ./xray-bootstrap $(1)/usr/libexec/vpn-selector/
+	$(INSTALL_BIN) ./xray-bootstrap ./xray-platform $(1)/usr/libexec/vpn-selector/
 	$(INSTALL_BIN) ./init.d/vpn-selector-manager $(1)/usr/libexec/vpn-selector/init/
 	$(INSTALL_BIN) ./init.d/vpn-selector-xray $(1)/usr/libexec/vpn-selector/init/
 	$(INSTALL_BIN) ./files/usr/libexec/rpcd/luci.vpn-selector $(1)/usr/libexec/rpcd/

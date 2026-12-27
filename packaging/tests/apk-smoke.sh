@@ -1,5 +1,5 @@
 #!/bin/sh
-# Run only inside a throwaway OpenWrt 25.12.7 AArch64 rootfs with network access
+# Run only inside a throwaway OpenWrt 25.12.7 rootfs with network access
 # and official feeds configured. This test installs and removes a package.
 set -eu
 [ "${VPN_SELECTOR_DISPOSABLE_ROOT:-}" = yes ] || {
@@ -69,6 +69,8 @@ if [ -n "$upgrade" ]; then
 	/etc/init.d/vpn-selector-xray enabled
 	grep -qF '{"fixture":true}' /etc/vpn-selector/settings.json
 fi
+apk list -I luci-app-vpn-selector | grep -q ' noarch '
+/usr/libexec/vpn-selector/xray-bootstrap --platform
 if [ "${VPN_SELECTOR_TEST_XRAY:-}" = yes ]; then
 	/usr/libexec/vpn-selector/xray-bootstrap --prepare
 	/tmp/vpn-selector/xray-core/xray version | grep -q '^Xray 26\.10\.31 '

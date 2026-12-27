@@ -6,20 +6,28 @@ BASE=/etc/vpn-selector
 RUN=/tmp/vpn-selector
 DIR=$RUN/xray-core
 BIN=$DIR/xray
-CORE_HASH=5939649960deaf535bcd5f7ce0467a2b1d63b72a2758a6f42eade714ae8d5328
-ZIP_HASH=1811c8f1da0c3b6dc707ebaf1c8390e987ba39859a8f0a7aadd8526157f2ec8d
-URL=https://github.com/XTLS/Xray-core/releases/download/v26.10.31/Xray-linux-arm64-v8a.zip
+LIB=/usr/libexec/vpn-selector
 
 case "${1-}" in
-	--prepare) prepare_only=1;;
+	--prepare|--platform) prepare_only=1;;
 	'') prepare_only=0;;
 	*) exit 2;;
 esac
 [ "$prepare_only" = 1 ] || [ -s "$BASE/catalog.json" ] || [ -f "$BASE/transaction" ] || exit 0
-case "$(uname -m)" in
-	aarch64) ;;
-	*) logger -t vpn-selector-xray 'This package supports AArch64 only'; exit 1;;
-esac
+# OpenWrt's apk --print-arch may report only the generic build CPU.
+arch=$( . /etc/openwrt_release; printf '%s' "${DISTRIB_ARCH:-}" ) || exit 1
+platform=$("$LIB/xray-platform" "$arch") || {
+	logger -t vpn-selector-xray "Unsupported OpenWrt architecture: $arch"
+	exit 1
+}
+read -r asset member archive_size core_size ZIP_HASH CORE_HASH <<EOF
+$platform
+EOF
+URL="https://github.com/XTLS/Xray-core/releases/download/v26.10.31/Xray-linux-$asset.zip"
+if [ "${1-}" = --platform ]; then
+	printf '%s -> Xray-linux-%s.zip (%s)\n' "$arch" "$asset" "$member"
+	exit 0
+fi
 secure_dir() {
 	mkdir -m 700 "$1" 2>/dev/null || true
 	# stock OpenWrt does not provide the stat program. lstat also refuses symlinks.
@@ -36,15 +44,22 @@ if ! valid "$BIN" "$CORE_HASH"; then
 	trap 'exit 1' INT TERM
 	logger -t vpn-selector-xray 'Downloading the pinned Xray release into RAM'
 	curl -fsSL --proto '=https' --proto-redir '=https' --connect-timeout 10 --max-time 120 \
-		--max-filesize 16777216 "$URL" -o "$DIR/release.zip" &&
+		--max-filesize "$archive_size" "$URL" -o "$DIR/release.zip" &&
 		valid "$DIR/release.zip" "$ZIP_HASH" &&
-		ucode /usr/libexec/vpn-selector/extract-core.uc "$DIR/release.zip" "$DIR/core.gz" &&
+		ucode "$LIB/extract-core.uc" "$DIR/release.zip" "$DIR/core.gz" "$member" "$core_size" &&
+		rm "$DIR/release.zip" &&
 		gzip -dc "$DIR/core.gz" > "$DIR/core.new" &&
 		valid "$DIR/core.new" "$CORE_HASH" || {
 			logger -t vpn-selector-xray 'Pinned Xray download or integrity check failed'
 			exit 1
 		}
+	rm "$DIR/core.gz"
 	chmod 700 "$DIR/core.new"
+	# Validate CPU compatibility before replacing any cached executable.
+	if ! "$DIR/core.new" version >/dev/null 2>&1; then
+		logger -t vpn-selector-xray "Verified Xray executable could not run on $arch"
+		exit 1
+	fi
 	mv "$DIR/core.new" "$BIN"
 	cleanup
 	trap - EXIT INT TERM

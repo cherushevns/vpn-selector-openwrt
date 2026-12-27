@@ -7,7 +7,7 @@ input=$2/input
 install -d -m 755 "$input"
 chmod 755 "$2" "$input"
 for f in \
-	packaging/openwrt/Makefile packaging/openwrt/xray-bootstrap \
+	packaging/openwrt/Makefile packaging/openwrt/xray-bootstrap packaging/openwrt/xray-platform \
 	packaging/openwrt/po/ui.ru.po packaging/openwrt/po/errors.ru.po packaging/openwrt/po/menu.ru.po \
 	packaging/openwrt/init.d/vpn-selector-manager packaging/openwrt/init.d/vpn-selector-xray \
 	packaging/sdk-build.sh packaging/stage-source.sh \

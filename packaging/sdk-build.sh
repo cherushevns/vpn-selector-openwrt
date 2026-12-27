@@ -26,7 +26,7 @@ cd "$sdk"
 # Local Lua/LuCI data has no binary build-time dependencies.
 make defconfig CONFIG_PACKAGE_luci-app-vpn-selector=m
 grep -qx 'CONFIG_USE_APK=y' .config || { echo 'Not an OpenWrt APK SDK' >&2; exit 2; }
-grep -qx 'CONFIG_TARGET_mediatek_filogic=y' .config || { echo 'Unexpected OpenWrt SDK target' >&2; exit 2; }
+# Scripts, static resources and LuCI catalogs can be packaged with any 25.12.7 SDK.
 # 25.12's BuildPackage calls mkpkg without a key. Feed the key into that
 # official invocation itself so the APK is signed at creation, not "trusted"
 # after ingesting an unsigned file with checks disabled.
@@ -63,6 +63,8 @@ if "$apk" --keys-dir "$stage/empty" verify "$staging/$filename" >/dev/null 2>&1;
 fi
 # Ensure only expected router paths and dependencies are in the signed manifest.
 "$apk" --keys-dir "$trust" adbdump "$staging/$filename" > "$stage/manifest"
+grep -Eq '^[[:space:]]*arch: noarch$' "$stage/manifest" || { echo 'Expected a noarch APK' >&2; exit 1; }
+grep -q 'name: xray-platform$' "$stage/manifest" || { echo 'Missing platform table' >&2; exit 1; }
 for dep in luci-base rpcd ucode ucode-mod-fs ucode-mod-digest ucode-mod-uci curl ca-bundle jq flock; do
 	grep -Eq "(^|[[:blank:]])$dep([,[:blank:]]|$)" "$stage/manifest" || {
 		echo "Missing runtime dependency in APK: $dep" >&2

@@ -2,7 +2,30 @@
 
 VPN Selector is a LuCI app that imports Xray JSON subscriptions over HTTPS, monitors server health, and lets you select a server manually or automatically. It ships without subscriptions, device identifiers, routes, PBR policies, or DNS settings. Installing the package does not start the VPN or change network settings.
 
-The published APK targets **OpenWrt 25.12.7 / mediatek/filogic / aarch64_cortex-a53**. Check your firmware and architecture with `ubus call system board` and `apk --print-arch`. Other targets require a separate build and validation. OpenWrt 24.10, which uses `opkg`, is not supported.
+## Router compatibility
+
+**Use one signed APK for all supported OpenWrt 25.12.7 targets.** Version 1.0.5 is a `noarch` package. LuCI and the manager run as scripts. The first configured start selects the appropriate Linux [Xray release](https://github.com/XTLS/Xray-core/releases/tag/v26.10.31) using the OpenWrt userspace ABI. The package requires APK and does not support OpenWrt 24.10 (`opkg`).
+
+Before installing, run `grep '^DISTRIB_ARCH=' /etc/openwrt_release` on your router. Compare that value with the table below. `uname -m` alone cannot distinguish the two MIPS byte orders.
+
+| CPU family | OpenWrt package architectures | Xray Linux asset |
+| --- | --- | --- |
+| ARM64 | `aarch64_generic`, `aarch64_cortex-a53`, `aarch64_cortex-a72`, `aarch64_cortex-a76` | `arm64-v8a` |
+| ARMv7 with VFP | `arm_cortex-a5_vfpv4`, `arm_cortex-a7_neon-vfpv4`, `arm_cortex-a7_vfpv4`, `arm_cortex-a8_vfpv3`, `arm_cortex-a9_neon`, `arm_cortex-a9_vfpv3-d16`, `arm_cortex-a15_neon-vfpv4` | `arm32-v7a` |
+| ARMv6 with VFP | `arm_arm1176jzf-s_vfp` | `arm32-v6` |
+| ARMv5 and ARM without guaranteed VFP | `arm_arm926ej-s`, `arm_xscale`, `arm_cortex-a7`, `arm_cortex-a9` | `arm32-v5` |
+| x86-64 | `x86_64` | `64` |
+| x86 with SSE2 | `i386_pentium4` | `32` |
+| MIPS32 big-endian | `mips_24kc`, `mips_mips32` | `mips32`, softfloat |
+| MIPS32 little-endian | `mipsel_24kc`, `mipsel_24kc_24kf`, `mipsel_74kc`, `mipsel_mips32` | `mips32le`, softfloat |
+| RISC-V 64 | `riscv64_generic` | `riscv64` |
+| LoongArch 64 | `loongarch64_generic` | `loong64` |
+
+After installation, run `/usr/libexec/vpn-selector/xray-bootstrap --platform` to see the selected archive and executable without starting the VPN or downloading Xray. APK can install a `noarch` package on an unsupported router. The [platform selector](packaging/openwrt/xray-platform) rejects unlisted architectures before downloading or running a core.
+
+The 1.0.5 build covers 26 OpenWrt package architectures. We tested the full install, Xray startup check and uninstall on OpenWrt 25.12.7 under QEMU for ARM64, ARMv7, x86-64, x86 with SSE2, MIPS32 and MIPS32 little-endian. We also tested the 1.0.4 upgrade on ARM64. For the other CPU families we checked the pinned executables and a sample configuration under emulation. These checks do not cover every physical router or VPN provider.
+
+MIPS64 is excluded. The upstream 64-bit binaries failed to start on both QEMU Malta OpenWrt images. The 32-bit softfloat binaries are for MIPS32 systems only.
 
 ## Interface language
 
@@ -24,11 +47,11 @@ The protocol and transport lists are not a guarantee that every combination work
 
 ## Install on a fresh router
 
-1. Download `luci-app-vpn-selector-1.0.4-r1.apk`, `vpn-selector-signing.pem`, and `SHA256SUMS` from [GitHub Releases](https://github.com/cherushevns/vpn-selector-openwrt/releases). Verify the SHA-256 fingerprint of the PEM file against a trusted source, such as a previously saved publisher fingerprint. A checksum downloaded alongside the key does not establish trust in it. This is the project's key, not an OpenWrt key.
+1. Download `luci-app-vpn-selector-1.0.5-r1.apk`, `vpn-selector-signing.pem`, and `SHA256SUMS` from [GitHub Releases](https://github.com/cherushevns/vpn-selector-openwrt/releases). Verify the SHA-256 fingerprint of the PEM file against a trusted source, such as a previously saved publisher fingerprint. A checksum downloaded alongside the key does not establish trust in it. This is the project's key, not an OpenWrt key.
 2. Copy the three files to the router's `/tmp`. Replace the username and address below as needed:
 
    ```sh
-   scp -O luci-app-vpn-selector-1.0.4-r1.apk vpn-selector-signing.pem SHA256SUMS root@ROUTER:/tmp/
+   scp -O luci-app-vpn-selector-1.0.5-r1.apk vpn-selector-signing.pem SHA256SUMS root@ROUTER:/tmp/
    ```
 
 3. In an SSH session on the router:
@@ -38,9 +61,9 @@ The protocol and transport lists are not a guarantee that every combination work
    sha256sum -c SHA256SUMS &&
      cp vpn-selector-signing.pem /etc/apk/keys/vpn-selector-signing.pem &&
      chmod 644 /etc/apk/keys/vpn-selector-signing.pem &&
-     apk verify ./luci-app-vpn-selector-1.0.4-r1.apk &&
+     apk verify ./luci-app-vpn-selector-1.0.5-r1.apk &&
      apk update &&
-     apk add ./luci-app-vpn-selector-1.0.4-r1.apk
+     apk add ./luci-app-vpn-selector-1.0.5-r1.apk
    ```
 
 4. Enable and start the services on the router:
@@ -53,7 +76,7 @@ The protocol and transport lists are not a guarantee that every combination work
 
 Local ports `20172` (SOCKS), `20185` (API), `20186` (metrics), and the preflight ports `21172`, `21185`, and `21186` must be free. Do not expose them to the LAN or WAN.
 
-The package includes a bootstrapper for Xray **v26.10.31** on Linux AArch64. It downloads the official archive and verifies the pinned SHA-256 hashes of both the archive and the binary. The binary lives in RAM under `/tmp`, so the first start after each reboot needs GitHub access and sufficient free memory. The archive is about 15 MB, the binary about 33 MB, and extraction and verification require additional space. The package does not depend on or replace a separate `xray` package.
+Xray **v26.10.31** is downloaded to RAM under `/tmp`. The bootstrapper checks the pinned SHA-256 of both the archive and the extracted executable. It reads the compressed data in 64 KiB chunks and removes the ZIP before decompression. Depending on the CPU, the archive is about 15–25 MB and the binary is about 31–35 MB. Allow at least 55 MiB free in `/tmp` for a fresh extraction, plus RAM for Xray, the manager, your subscriptions and any configuration checks. Check `df -h /tmp` and `free` first. Small routers can run out of memory even with a supported CPU. GitHub access is required again after a reboot. The package leaves a separately installed `xray` package alone.
 
 <a name="как-работает-перевыбор-конфигурации"></a>
 
@@ -87,13 +110,24 @@ The APK provides a SOCKS5 proxy. It does not redirect client traffic on its own.
 
 ## Upgrade, migrate, or uninstall
 
+For an upgrade from 1.0.4, keep the trusted project key already on the router. Back up `/etc/vpn-selector/` privately. Copy the new APK and `SHA256SUMS` to `/tmp`. The update restarts enabled selector services and may briefly interrupt VPN connections.
+
+```sh
+cd /tmp
+pkg=luci-app-vpn-selector-1.0.5-r1.apk
+grep -F "  $pkg" SHA256SUMS | sha256sum -c - &&
+  apk verify "./$pkg" &&
+  apk add "./$pkg" &&
+  /usr/libexec/vpn-selector/xray-bootstrap --platform
+```
+
 - **Upgrade:** Use a signed APK. **Version 1.0.3 introduced a new project signing key.** The SHA-256 fingerprint of `vpn-selector-signing.pem` is `50831fd3659d30cc81e939676b9f8922d13431ea43f60d582bacd3c1dee26701`. If upgrading from 1.0.2 or earlier, verify the new fingerprint, add the new key to the APK trust store, and verify the package signature before upgrading. Leave OpenWrt's own keys alone. You can remove the old project key after verifying the upgrade. Settings and subscriptions in `/etc/vpn-selector/` are preserved. The APK stops its own running services before replacing its files and starts only services that were previously enabled. After an OpenWrt firmware upgrade, separately check that the APK, signing key, and autostart links are still present. Keep configuration backups private: they contain secrets.
 - **Migrate from the legacy scripts:** If `/etc/init.d/vpn-selector` and `/etc/init.d/xray` from an earlier manual deployment are running, schedule a maintenance window. Some ucode and LuCI files use the same paths. Privately back up the old scripts, code, and settings. Stop and disable only the services belonging to the old selector, then install the APK and start the new services. The APK does not stop or replace a separate Xray or sing-box installation. The new Xray instance builds its configuration from the selector catalog and settings; it does not migrate `/etc/xray/config.json` or change PBR. After testing SOCKS, verify the existing sing-box/PBR path. To roll back, stop the new services and restore the old files from the private backup.
 - **Uninstall:** If PBR policies or clients use this SOCKS proxy, move them to the intended route before running `apk del luci-app-vpn-selector`. The package stops and removes its own services. sing-box, a separate Xray installation, PBR, and subscription settings remain. Remove `/etc/vpn-selector/` and the project's public key separately only when you no longer need the saved settings or future upgrades.
 
 ## Build from source
 
-Use the official [OpenWrt 25.12.7 SDK for mediatek/filogic](https://downloads.openwrt.org/releases/25.12.7/targets/mediatek/filogic/) on Linux/x86_64, or a separate personal Docker Engine. On an ARM Mac, the image runs as `linux/amd64` with emulation enabled. Do not use a work Docker context. The SDK needs the matching LuCI feed available to build the host tool `po2lmo` (`luci-base/host`).
+Use an official [OpenWrt 25.12.7 SDK](https://downloads.openwrt.org/releases/25.12.7/targets/) on Linux/x86_64 or a separate personal Docker Engine. The Docker wrapper pins the mediatek/filogic SDK as a build environment. The resulting APK works across all architectures in the table. On an ARM Mac, the image runs as `linux/amd64` with emulation enabled. Do not use a work Docker context. The SDK needs the matching LuCI feed available to build the host tool `po2lmo` (`luci-base/host`).
 
 For a native build, verify the OpenWrt `sha256sums` GPG signature and the SDK archive's checksum. From the extracted SDK directory, prepare its configured feeds:
 
@@ -113,3 +147,9 @@ export APK_SIGNING_KEY="$HOME/.vpn-selector-signing/key.pem"
 ```
 
 The `out/` directory contains the APK, the **public** PEM, `SHA256SUMS`, and `SOURCES.sha256`. Never publish the private key or `/etc/vpn-selector/`. For a new upgrade release, increment the package version or release in `packaging/openwrt/Makefile`.
+
+### Testing the release
+
+Run `node --test tests/*.test.js` and `sh tests/rpc_refresh_interval.sh`. To verify every pinned archive and executable, set `XRAY_RELEASE_DIR` to a directory with the original Linux ZIPs from the Xray release and install `unzip`. Set `LUCI_BOOTSTRAP_DIR` to the LuCI Bootstrap CSS directory for full theme coverage.
+
+The [APK smoke test](packaging/tests/apk-smoke.sh) installs and removes packages. Run it **only on a disposable OpenWrt instance** with official feeds and network access. Set `VPN_SELECTOR_DISPOSABLE_ROOT=yes` and `VPN_SELECTOR_TEST_XRAY=yes`, then pass the APK and public key paths to the script. Supply a newer APK as a third argument to check an upgrade.

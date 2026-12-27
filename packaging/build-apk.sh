@@ -1,5 +1,5 @@
 #!/bin/sh
-# Build inside the official OpenWrt 25.12.7 mediatek/filogic x86_64 SDK.
+# The pinned SDK is a build host for one architecture-independent OpenWrt APK.
 # On macOS choose a personal Docker daemon explicitly; never use the active context by default.
 set -eu
 repo=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)

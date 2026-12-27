@@ -1,0 +1,51 @@
+#!/bin/sh
+# Pinned XTLS/Xray-core v26.10.31 assets for OpenWrt DISTRIB_ARCH.
+# The package ABI distinguishes MIPS byte order and 32-bit ARM userlands.
+# Use GOARM=5 on ARM targets without guaranteed VFP, softfloat on MIPS32.
+set -eu
+[ "$#" = 1 ] || exit 2
+case "$1" in
+	aarch64_generic|aarch64_cortex-a53|aarch64_cortex-a72|aarch64_cortex-a76)
+		set -- arm64-v8a xray 15175093 32637052 \
+			1811c8f1da0c3b6dc707ebaf1c8390e987ba39859a8f0a7aadd8526157f2ec8d \
+			5939649960deaf535bcd5f7ce0467a2b1d63b72a2758a6f42eade714ae8d5328;;
+	x86_64)
+		set -- 64 xray 16692690 35151996 \
+			e4bd9119f50ae7c41658b1abd0679ae06f98bd864a2907ff33f2f2cf7081b214 \
+			cc4b84d3069569f297a61f04b914f2bb37e9d202fd7b84cb50def1fc30fd40e1;;
+	i386_pentium4)
+		set -- 32 xray 15921891 33857660 \
+			4064a12c7712f28f0a85082be3564c088f7861f2220ddb5e4de409c91837511d \
+			5cbe521bdac6c6dca751e189bb34d65f417c5de5085c9dcbbe8efd4ee95c9b14;;
+	arm_cortex-a15_neon-vfpv4|arm_cortex-a5_vfpv4|arm_cortex-a7_neon-vfpv4|arm_cortex-a7_vfpv4|arm_cortex-a8_vfpv3|arm_cortex-a9_neon|arm_cortex-a9_vfpv3-d16)
+		set -- arm32-v7a xray 15905174 34275452 \
+			2387f55239ee7799fd67d5382e79f589c1da07a97d993e86b058f2290b8e456b \
+			2a893d5b5f7cf5a33168c102f01771ed69a674abeab0b8fb085b1ddf098cf52c;;
+	arm_arm1176jzf-s_vfp)
+		set -- arm32-v6 xray 15923337 34275452 \
+			28c27bbd262bcc751e2e07115f47ce50d79611289e19e8b499b3065497b0e1ec \
+			cba6f2dd4b6ae0020838b94014a26c109b4be5b3cb529b4208d41be7b6127694;;
+	arm_arm926ej-s|arm_xscale|arm_cortex-a7|arm_cortex-a9)
+		set -- arm32-v5 xray 15933951 34340988 \
+			1a80facc22919d5deca01931f8afa3953870f21f6b1c34ad2657892002696403 \
+			db60715639c6a196abd73e5b80befc46e8a5f9357870bb6f446cb7b3f737b4d6;;
+	mips_24kc|mips_mips32)
+		set -- mips32 xray_softfloat 24733919 34406555 \
+			45a84c48da48e7f7663c4c0030977ba0d56ba24a5c855de6a1d898be904e16db \
+			051a0d50a99e657bc1ba14e8091d9ee5f3c3d1c9b4c1a59a29c4cb802b1bbe9f;;
+	mipsel_24kc|mipsel_24kc_24kf|mipsel_74kc|mipsel_mips32)
+		set -- mips32le xray_softfloat 24590618 34406555 \
+			7f3e56ea73f2e2ce12556ba3720e8894abd89c17aec5c70ea70ae6f48552cfb5 \
+			21609fc0aec544f278cfc4762a84c7aab2c431bb9c72df4a83110366e8a1ea4c;;
+	riscv64_generic)
+		set -- riscv64 xray 15881331 30867580 \
+			1159825b0d448fc7f56ca6f12e4872de2bf80a6639964819e0827fa0ad1283e8 \
+			d05dcdb39676d5de6f680fdcb71aa72fb70e4011a26dd7c3cfa3b64239b87755;;
+	loongarch64_generic)
+		set -- loong64 xray 15792224 34472060 \
+			fe3b5d818f491c5537ce0da23aaa182a5ec3a536d702c4f00d7ea8a2c0786c6d \
+			5a5314164f33688033d3149875bd0fb9e44ac5fc6f51855c1ea7cdeafc48334c;;
+	*) echo 'Unsupported OpenWrt architecture for VPN Selector' >&2; exit 1;;
+esac
+# Asset suffix, member, compressed archive bytes, executable bytes and both SHA-256s.
+printf '%s %s %s %s %s %s\n' "$@"
