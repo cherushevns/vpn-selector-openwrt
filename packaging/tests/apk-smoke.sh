@@ -24,7 +24,8 @@ if apk verify "$pkg"; then echo 'APK unexpectedly accepted without project key' 
 cp "$key" /etc/apk/keys/vpn-selector-signing.pem
 apk verify "$pkg"
 apk update
-apk add "$pkg"
+# initramfs is deliberately temporary; this allows local packages but does not bypass signing.
+apk --force-non-repository add "$pkg"
 apk info --installed luci-app-vpn-selector
 [ "$(readlink /etc/init.d/vpn-selector-xray)" = /usr/libexec/vpn-selector/init/vpn-selector-xray ]
 [ "$(readlink /etc/init.d/vpn-selector-manager)" = /usr/libexec/vpn-selector/init/vpn-selector-manager ]
@@ -42,7 +43,7 @@ mkdir -p -m 700 /etc/vpn-selector
 printf '%s\n' '{"fixture":true}' >/etc/vpn-selector/settings.json
 if [ -n "$upgrade" ]; then
 	apk verify "$upgrade"
-	apk add "$upgrade"
+	apk --force-non-repository add "$upgrade"
 	[ -z "$(find /etc/rc.d -name '*vpn-selector*' -print)" ]
 	grep -qF '{"fixture":true}' /etc/vpn-selector/settings.json
 fi

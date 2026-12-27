@@ -22,7 +22,9 @@ case "$(uname -m)" in
 esac
 secure_dir() {
 	mkdir -m 700 "$1" 2>/dev/null || true
-	[ -d "$1" ] && [ ! -L "$1" ] && [ "$(stat -c '%u' "$1")" = 0 ] && chmod 700 "$1"
+	# stock OpenWrt does not provide the stat program. lstat also refuses symlinks.
+	ucode -e 'import * as fs from "fs"; let s=fs.lstat(ARGV[0]); exit(!s || s.type != "directory" || s.uid != 0);' "$1" &&
+		chmod 700 "$1"
 }
 secure_dir "$RUN" && secure_dir "$DIR" || exit 1
 valid() { [ -f "$1" ] && [ "$(sha256sum "$1" | cut -d ' ' -f 1)" = "$2" ]; }
