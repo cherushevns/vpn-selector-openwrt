@@ -1,0 +1,158 @@
+#!/bin/sh
+set -u
+umask 077
+BASE=/etc/vpn-selector
+RUN=/tmp/vpn-selector
+LIB=/usr/libexec/vpn-selector
+CORE="$RUN/xray-core/xray"
+XRAY_CONFIG="$BASE/xray.json"
+XRAY_SERVICE=/etc/init.d/vpn-selector-xray
+[ "$(id -u)" = 0 ] || exit 1
+[ ! -L "$RUN" ] && mkdir -p "$RUN" && [ -O "$RUN" ] && chmod 700 "$RUN" || exit 1
+[ ! -L "$BASE" ] && mkdir -p "$BASE" && [ -O "$BASE" ] && chmod 700 "$BASE" || exit 1
+exec 9>"$RUN/worker.lock"
+flock -n 9 || exit 0
+preview_pid=
+cleanup_preview() {
+ if [ -n "$preview_pid" ]; then kill "$preview_pid" 2>/dev/null || true; wait "$preview_pid" 2>/dev/null || true; preview_pid=; fi
+ rm -f "$RUN/body.json" "$RUN/fetch.conf" "$RUN/preview.json" "$RUN/preview.log"
+}
+trap 'cleanup_preview; exit 0' TERM INT
+trap cleanup_preview EXIT
+manager() { ucode "$LIB/manager.uc" "$@"; }
+update_fail() {
+ if [ "$(jq -r ' .action // "" ' "$RUN/job.json" 2>/dev/null)" != switch-subscription ]; then manager update-result error "$1"; fi
+ manager result error "$1"
+ cleanup_preview
+ return 1
+}
+backup_active() {
+ mkdir -p "$BASE/previous" || return 1
+ for file in catalog.json settings.json xray.json; do
+  rm -f "$BASE/previous/$file" || return 1
+  if [ -f "$BASE/$file" ]; then
+   cp "$BASE/$file" "$BASE/previous/$file" || return 1
+  fi
+ done
+ : > "$BASE/transaction"
+}
+restore_active() {
+ for file in catalog.json settings.json xray.json; do
+  if [ -f "$BASE/previous/$file" ]; then
+   cp "$BASE/previous/$file" "$BASE/$file.rollback" && mv "$BASE/$file.rollback" "$BASE/$file" || return 1
+  else
+   rm -f "$BASE/$file" || return 1
+  fi
+ done
+ rm -f "$BASE/transaction"
+}
+refresh() {
+ if [ ! -f "$XRAY_CONFIG" ] && [ -x /tmp/xray-core/xray ]; then
+  update_fail 'Обнаружен прежний Xray. Остановите его и выполните миграцию перед обновлением подписки'; return 1
+ fi
+ manager prepare-fetch || { update_fail 'Не удалось подготовить запрос подписки'; return 1; }
+ if ! curl --fail --silent --show-error --location --max-redirs 3 \
+  --proto '=https' --proto-redir '=https' --connect-timeout 10 --max-time 60 \
+  --max-filesize 8388608 --config "$RUN/fetch.conf" -o "$RUN/body.json" 2>"$RUN/fetch-error.log"; then
+  update_fail 'Подписка недоступна. Предыдущие серверы сохранены'; return 1
+ fi
+ if ! manager import "$RUN/body.json" "$RUN/candidate-catalog.json" >"$RUN/import.log" 2>&1; then
+  update_fail 'Подписка не содержит поддерживаемых серверов. Предыдущий список сохранён'; return 1
+ fi
+ old_revision=$(jq -r '.revision // ""' "$BASE/catalog.json" 2>/dev/null)
+ new_revision=$(jq -r '.revision' "$RUN/candidate-catalog.json")
+ old_subscription=$(jq -r '.active_subscription // ""' "$BASE/settings.json")
+ new_subscription=$(jq -r '.active_subscription // ""' "$RUN/candidate-settings.json")
+ if [ "$old_revision" = "$new_revision" ] && [ "$old_subscription" = "$new_subscription" ]; then
+  manager sync-candidate || { update_fail 'Ошибка сохранения настроек'; return 1; }
+  if ! { cp "$RUN/candidate-settings.json" "$BASE/settings.json.new" && mv "$BASE/settings.json.new" "$BASE/settings.json"; }; then
+   update_fail 'Ошибка сохранения настроек'; return 1
+  fi
+  manager update-result ok 'Список серверов не изменился'
+  manager result ok 'Подписка актуальна'
+  cleanup_preview; return 0
+ fi
+ if ! manager build "$RUN/candidate-catalog.json" "$RUN/candidate-settings.json" "$RUN/preview.json" 1000 >"$RUN/build.log" 2>&1; then
+  update_fail 'Не удалось собрать конфигурацию. Возможно, закреплённый сервер удалён из подписки'; return 1
+ fi
+ if ! "$LIB/xray-bootstrap" --prepare >"$RUN/core.log" 2>&1; then
+  update_fail 'Не удалось подготовить Xray. Предыдущая конфигурация сохранена'; return 1
+ fi
+ if ! GOMEMLIMIT=80MiB "$CORE" run -test -config "$RUN/preview.json" >"$RUN/validation.log" 2>&1; then
+  update_fail 'Xray не принял новые параметры. Предыдущие серверы сохранены'; return 1
+ fi
+ GOMEMLIMIT=80MiB GOGC=60 "$CORE" run -config "$RUN/preview.json" </dev/null >"$RUN/preview.log" 2>&1 &
+ preview_pid=$!
+ good=0
+ for attempt in 1 2 3 4 5; do
+  sleep 4
+  if manager preview-check "$RUN/candidate-catalog.json" >"$RUN/preview-result" 2>&1; then good=1; break; fi
+  kill -0 "$preview_pid" 2>/dev/null || break
+ done
+ cleanup_preview
+ if [ "$good" != 1 ]; then update_fail 'Новые серверы не прошли проверку HTTPS. Предыдущая конфигурация сохранена'; return 1; fi
+ manager sync-candidate || return 1
+ manager build "$RUN/candidate-catalog.json" "$RUN/candidate-settings.json" "$RUN/candidate-xray.json" 0 || return 1
+ # Preserve an optional existing catalog/config; a fresh installation has neither.
+ if ! backup_active; then
+  update_fail 'Недостаточно места для безопасного обновления'; return 1
+ fi
+ if ! { cp "$RUN/candidate-catalog.json" "$BASE/catalog.json.new" && mv "$BASE/catalog.json.new" "$BASE/catalog.json" &&
+  cp "$RUN/candidate-settings.json" "$BASE/settings.json.new" && mv "$BASE/settings.json.new" "$BASE/settings.json" &&
+  cp "$RUN/candidate-xray.json" "$XRAY_CONFIG.new" && mv "$XRAY_CONFIG.new" "$XRAY_CONFIG"; }; then
+  if restore_active; then update_fail 'Ошибка сохранения. Восстановлена предыдущая конфигурация'
+  else update_fail 'Ошибка сохранения. Требуется восстановление конфигурации Xray'; fi
+  return 1
+ fi
+ # The three-file commit is complete. A failed runtime check rolls back both config and service.
+ rm -f "$BASE/transaction"
+ "$XRAY_SERVICE" restart
+ running=0
+ for attempt in 1 2 3 4 5; do
+  sleep 2
+  if "$CORE" api bi --server=127.0.0.1:20185 --timeout=2 --json vpn-selector >"$RUN/active-api.json" 2>/dev/null; then running=1; break; fi
+ done
+ if [ "$running" != 1 ]; then
+  if restore_active; then
+   if [ -f "$XRAY_CONFIG" ]; then "$XRAY_SERVICE" restart; else "$XRAY_SERVICE" stop; fi
+   update_fail 'Новая конфигурация не запустилась. Выполнен откат'
+  else update_fail 'Новая конфигурация не запустилась. Требуется восстановление Xray'; fi
+  return 1
+ fi
+ rm -f "$RUN/runtime.json"
+ manager tick
+ manager update-result ok 'Подписка обновлена'
+ manager result ok 'Новые серверы проверены и применены'
+}
+
+if [ -f "$BASE/transaction" ]; then
+ restore_active || exit 1
+fi
+last_tick=0
+while :; do
+ if [ -f "$RUN/request.json" ] && [ ! -f "$RUN/job.json" ]; then mv "$RUN/request.json" "$RUN/job.json"; fi
+ if [ -f "$RUN/job.json" ]; then
+  action=$(jq -r '.action // ""' "$RUN/job.json" 2>/dev/null)
+  if [ "$action" = refresh ] || [ "$action" = switch-subscription ]; then refresh || true
+  elif [ "$action" = vpn_enable ] || [ "$action" = vpn_disable ]; then
+   manager vpn-job >"$RUN/job.log" 2>&1 || manager result error 'Не удалось подтвердить переключение VPN. Проверьте PBR'
+  elif manager job >"$RUN/job.log" 2>&1; then manager result ok 'Изменения применены'
+  else manager result error 'Операция не выполнена. Проверьте доступность Xray'; fi
+  rm -f "$RUN/job.json"
+ fi
+ now=$(date +%s)
+ if [ $((now-last_tick)) -ge 10 ]; then manager tick >"$RUN/tick.log" 2>&1 || true; last_tick=$now; fi
+ update_file="$BASE/update.json"
+ [ -f "$RUN/update.json" ] && update_file="$RUN/update.json"
+ attempted=$(jq -r '.attempt // 0' "$update_file" 2>/dev/null || echo 0)
+ interval=21600
+ [ "$(jq -r '.ok // false' "$update_file" 2>/dev/null)" = true ] || interval=900
+ # A clean install is inert until the owner adds an active subscription.
+ has_url=$(jq -er 'if (.url | type) == "string" then (.url | startswith("https://")) else false end' "$BASE/settings.json" 2>/dev/null) || has_url=false
+ if [ "$has_url" = true ] && [ $((now-attempted)) -ge "$interval" ] && [ ! -f "$RUN/request.json" ]; then
+  echo '{"action":"refresh"}' > "$RUN/job.json"
+  refresh || true
+  rm -f "$RUN/job.json"
+ fi
+ sleep 3
+done

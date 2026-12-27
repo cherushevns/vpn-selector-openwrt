@@ -1,0 +1,7 @@
+{
+ "luci-app-vpn-selector": {
+  "description": "Manage the router VPN subscription and selected server",
+  "read": { "ubus": { "luci.vpn-selector": ["status"] } },
+  "write": { "ubus": { "luci.vpn-selector": ["action"] } }
+ }
+}

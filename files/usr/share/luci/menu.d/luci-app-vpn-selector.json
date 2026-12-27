@@ -1,0 +1,7 @@
+{
+ "admin/services/vpn-selector": {
+  "title": "VPN Servers", "order": 89,
+  "action": { "type": "view", "path": "vpn-selector/overview" },
+  "depends": { "acl": ["luci-app-vpn-selector"] }
+ }
+}

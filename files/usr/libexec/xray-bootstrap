@@ -1,0 +1,42 @@
+#!/bin/sh
+set -eu
+umask 077
+DIR=/tmp/xray-core
+BIN=$DIR/xray
+CORE_HASH=5939649960deaf535bcd5f7ce0467a2b1d63b72a2758a6f42eade714ae8d5328
+ZIP_HASH=1811c8f1da0c3b6dc707ebaf1c8390e987ba39859a8f0a7aadd8526157f2ec8d
+URL=https://github.com/XTLS/Xray-core/releases/download/v26.10.31/Xray-linux-arm64-v8a.zip
+mkdir -p "$DIR"
+chmod 700 "$DIR"
+valid() { [ -f "$1" ] && [ "$(sha256sum "$1" | cut -d ' ' -f 1)" = "$2" ]; }
+while ! valid "$BIN" "$CORE_HASH"; do
+ logger -t xray 'Downloading pinned official Xray release into RAM'
+ if curl -fsSL --proto '=https' --proto-redir '=https' --connect-timeout 10 --max-time 120 \
+  --max-filesize 16777216 "$URL" -o "$DIR/release.zip" \
+  && valid "$DIR/release.zip" "$ZIP_HASH" \
+  && ucode /usr/libexec/vpn-selector/extract-core.uc "$DIR/release.zip" "$DIR/core.gz" \
+  && gzip -dc "$DIR/core.gz" > "$DIR/core.new" \
+  && valid "$DIR/core.new" "$CORE_HASH"; then
+   chmod 700 "$DIR/core.new"
+   mv "$DIR/core.new" "$BIN"
+   rm -f "$DIR/release.zip" "$DIR/core.gz"
+   break
+ fi
+ rm -f "$DIR/release.zip" "$DIR/core.gz" "$DIR/core.new"
+ logger -t xray 'Verified core download failed; retry in 30 seconds'
+ sleep 30
+done
+if [ -f /etc/vpn-selector/transaction ]; then
+ cp /etc/vpn-selector/previous/catalog.json /etc/vpn-selector/catalog.json
+ cp /etc/vpn-selector/previous/settings.json /etc/vpn-selector/settings.json
+ cp /etc/vpn-selector/previous/xray.json /etc/xray/config.json
+ rm -f /etc/vpn-selector/transaction
+ logger -t xray 'Recovered previous subscription after interrupted update'
+fi
+# Rebuild startup target from persistent manual selection, without any network download.
+if [ -s /etc/vpn-selector/catalog.json ]; then
+ ucode /usr/libexec/vpn-selector/manager.uc build /etc/vpn-selector/catalog.json \
+  /etc/vpn-selector/settings.json "$DIR/startup.json" 0
+ exec "$BIN" run -config "$DIR/startup.json"
+fi
+exec "$BIN" run -config /etc/xray/config.json

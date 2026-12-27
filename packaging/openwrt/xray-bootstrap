@@ -1,0 +1,68 @@
+#!/bin/sh
+set -eu
+umask 077
+
+BASE=/etc/vpn-selector
+RUN=/tmp/vpn-selector
+DIR=$RUN/xray-core
+BIN=$DIR/xray
+CORE_HASH=5939649960deaf535bcd5f7ce0467a2b1d63b72a2758a6f42eade714ae8d5328
+ZIP_HASH=1811c8f1da0c3b6dc707ebaf1c8390e987ba39859a8f0a7aadd8526157f2ec8d
+URL=https://github.com/XTLS/Xray-core/releases/download/v26.10.31/Xray-linux-arm64-v8a.zip
+
+case "${1-}" in
+	--prepare) prepare_only=1;;
+	'') prepare_only=0;;
+	*) exit 2;;
+esac
+[ "$prepare_only" = 1 ] || [ -s "$BASE/catalog.json" ] || [ -f "$BASE/transaction" ] || exit 0
+case "$(uname -m)" in
+	aarch64) ;;
+	*) logger -t vpn-selector-xray 'This package supports AArch64 only'; exit 1;;
+esac
+secure_dir() {
+	mkdir -m 700 "$1" 2>/dev/null || true
+	[ -d "$1" ] && [ ! -L "$1" ] && [ "$(stat -c '%u' "$1")" = 0 ] && chmod 700 "$1"
+}
+secure_dir "$RUN" && secure_dir "$DIR" || exit 1
+valid() { [ -f "$1" ] && [ "$(sha256sum "$1" | cut -d ' ' -f 1)" = "$2" ]; }
+exec 9>"$DIR/prepare.lock"
+flock -w 150 9
+if ! valid "$BIN" "$CORE_HASH"; then
+	cleanup() { rm -f "$DIR/release.zip" "$DIR/core.gz" "$DIR/core.new"; }
+	trap cleanup EXIT
+	trap 'exit 1' INT TERM
+	logger -t vpn-selector-xray 'Downloading the pinned Xray release into RAM'
+	curl -fsSL --proto '=https' --proto-redir '=https' --connect-timeout 10 --max-time 120 \
+		--max-filesize 16777216 "$URL" -o "$DIR/release.zip" &&
+		valid "$DIR/release.zip" "$ZIP_HASH" &&
+		ucode /usr/libexec/vpn-selector/extract-core.uc "$DIR/release.zip" "$DIR/core.gz" &&
+		gzip -dc "$DIR/core.gz" > "$DIR/core.new" &&
+		valid "$DIR/core.new" "$CORE_HASH" || {
+			logger -t vpn-selector-xray 'Pinned Xray download or integrity check failed'
+			exit 1
+		}
+	chmod 700 "$DIR/core.new"
+	mv "$DIR/core.new" "$BIN"
+	cleanup
+	trap - EXIT INT TERM
+fi
+flock -u 9
+exec 9>&-
+[ "$prepare_only" = 0 ] || exit 0
+
+if [ -f "$BASE/transaction" ]; then
+	cp "$BASE/previous/catalog.json" "$BASE/catalog.json"
+	cp "$BASE/previous/settings.json" "$BASE/settings.json"
+	if [ -f "$BASE/previous/xray.json" ]; then
+		cp "$BASE/previous/xray.json" "$BASE/xray.json"
+	else
+		rm -f "$BASE/xray.json"
+	fi
+	rm -f "$BASE/transaction"
+	logger -t vpn-selector-xray 'Recovered previous subscription after interrupted update'
+fi
+# Rebuild from persistent manual selection; do not download its subscription at startup.
+ucode /usr/libexec/vpn-selector/manager.uc build "$BASE/catalog.json" \
+	"$BASE/settings.json" "$DIR/startup.json" 0
+exec "$BIN" run -config "$DIR/startup.json"

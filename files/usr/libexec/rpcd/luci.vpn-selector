@@ -1,0 +1,19 @@
+#!/bin/sh
+case "$1" in
+ list) echo '{"status":{},"action":{"action":"String","id":"String","url":"String","name":"String","device":"String"}}';;
+ call)
+  case "$2" in status|action) ;; *) exit 1;; esac
+  [ "$(id -u)" = 0 ] || exit 1
+  umask 077
+  [ ! -L /tmp/vpn-selector ] || exit 1
+  mkdir -p /tmp/vpn-selector || exit 1
+  [ -d /tmp/vpn-selector ] && [ -O /tmp/vpn-selector ] || exit 1
+  chmod 700 /tmp/vpn-selector || exit 1
+  if [ "$2" = action ]; then
+   exec 9>/tmp/vpn-selector/rpc.lock
+   flock -n 9 || { echo '{"error":"Другой запрос уже обрабатывается"}'; exit 0; }
+  fi
+  exec ucode /usr/libexec/vpn-selector/manager.uc rpc "$2"
+ ;;
+ *) exit 1 ;;
+esac
