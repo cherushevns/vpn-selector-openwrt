@@ -27,6 +27,25 @@ cd "$sdk"
 make defconfig CONFIG_PACKAGE_luci-app-vpn-selector=m
 grep -qx 'CONFIG_USE_APK=y' .config || { echo 'Not an OpenWrt APK SDK' >&2; exit 2; }
 grep -qx 'CONFIG_TARGET_mediatek_filogic=y' .config || { echo 'Unexpected OpenWrt SDK target' >&2; exit 2; }
+# 25.12's BuildPackage calls mkpkg without a key. Feed the key into that
+# official invocation itself so the APK is signed at creation, not "trusted"
+# after ingesting an unsigned file with checks disabled.
+pack_rules=include/package-pack.mk
+cp "$pack_rules" "$stage/package-pack.mk"
+restore_sdk_rule() {
+	cp "$stage/package-pack.mk" "$sdk/include/package-pack.mk"
+	rm -rf "$stage"
+}
+trap restore_sdk_rule EXIT
+awk '
+  index($0, "/bin/apk mkpkg") {
+    n++
+    sub(/mkpkg /, "mkpkg --sign-key \"$(VPN_SELECTOR_SIGN_KEY)\" ")
+  }
+  { print }
+  END { if (n != 1) exit 2 }
+' "$stage/package-pack.mk" > "$pack_rules"
+export VPN_SELECTOR_SIGN_KEY="$key"
 make package/luci-app-vpn-selector/clean package/luci-app-vpn-selector/compile CONFIG_PACKAGE_luci-app-vpn-selector=m V=s
 
 set -- $(find bin -type f -name 'luci-app-vpn-selector-*.apk')
@@ -37,14 +56,13 @@ trust="$stage/trust"
 mkdir -p "$staging" "$trust"
 cp "$1" "$staging/$filename"
 openssl pkey -in "$key" -pubout -out "$trust/vpn-selector-signing.pem"
-"$apk" adbsign --sign "$key" "$staging/$filename"
 "$apk" --keys-dir "$trust" verify "$staging/$filename"
 mkdir "$stage/empty"
 if "$apk" --keys-dir "$stage/empty" verify "$staging/$filename" >/dev/null 2>&1; then
 	echo 'APK unexpectedly verifies without a trusted key' >&2; exit 1
 fi
 # Ensure only expected router paths and dependencies are in the signed manifest.
-"$apk" adbdump "$staging/$filename" > "$stage/manifest"
+"$apk" --keys-dir "$trust" adbdump "$staging/$filename" > "$stage/manifest"
 for dep in luci-base rpcd ucode ucode-mod-fs ucode-mod-digest ucode-mod-uci curl ca-bundle jq flock; do
 	grep -Eq "(^|[[:blank:]])$dep([,[:blank:]]|$)" "$stage/manifest" || {
 		echo "Missing runtime dependency in APK: $dep" >&2
