@@ -19,7 +19,21 @@ const chrome = process.env.CHROMIUM_BIN || [
  '/usr/bin/google-chrome'
 ].find((candidate) => fs.existsSync(candidate));
 
-async function exercise(source, resources, mobile) {
+// Point LUCI_BOOTSTRAP_DIR at unmodified cascade.css/mobile.css from
+// https://github.com/openwrt/luci/tree/openwrt-25.12/themes/luci-theme-bootstrap/htdocs/luci-static/bootstrap
+// to run the full theme. The offline fallback preserves the page chrome
+// collision that prompted the regression check without bundling LuCI CSS.
+const bootstrapDir = process.env.LUCI_BOOTSTRAP_DIR;
+const bootstrapCollision = `
+ :root { color-scheme: light; --background-color-high: #fff; --text-color-high: #404040; }
+ :root[data-darkmode="true"] { color-scheme: dark; --background-color-high: #222; --text-color-high: #bfbfbf; }
+ body { margin: 0; padding: 5px; background: var(--background-color-high); color: var(--text-color-high); font: 13px/18px sans-serif; }
+ .container { width: 100%; max-width: 1180px; margin-inline: auto; }
+ header { position: sticky; top: 0; z-index: 800; margin: -5px -5px 15px; background: linear-gradient(#333, #222); }
+ header p { line-height: 40px; }
+`;
+
+async function exercise(source, resources, mobile, dark, realBootstrap) {
  // This fixture uses real browser DOM/CSS and in-memory stand-ins for LuCI's
  // module loader, rpcd, modal/notification helpers, and polling timer.
  function E(tag, attrs, content) {
@@ -90,17 +104,41 @@ async function exercise(source, resources, mobile) {
  function check(value, step) {
   if (!value) throw new Error(step);
  }
- document.body.append(view.render(await view.load()));
- const css = find('link[rel="stylesheet"]');
+ find('#view').append(view.render(await view.load()));
+ const css = find('.vpn-selector link[rel="stylesheet"]');
  if (!css.sheet) await new Promise((resolve, reject) => {
   css.addEventListener('load', resolve, { once: true });
   css.addEventListener('error', () => reject(new Error('Stylesheet failed to load')), { once: true });
  });
- check(getComputedStyle(find('.vs-power')).borderRadius === '50%', 'Packaged stylesheet loaded');
- check(getComputedStyle(find('.vs-top')).gridTemplateColumns.split(' ').length === (mobile ? 1 : 2), 'Responsive layout');
- check(find('.vs-power').getBoundingClientRect().width >= 44, 'Main tap target');
+ const rect = (selector) => find(selector).getBoundingClientRect();
+ const style = (selector) => getComputedStyle(find(selector));
+ const subscriptions = '[aria-labelledby="vs-subscriptions-title"]';
+ const header = '.vs-header', panel = '.vs-selected', servers = '.vs-server-panel';
+ check(style('.vs-power').borderRadius === '50%', 'Packaged stylesheet loaded');
+ check(style('.vs-top').gridTemplateColumns.split(' ').length === (mobile ? 1 : 2), 'Responsive layout');
+ check(rect('.vs-power').width >= 44 && rect('.vs-power').width <= 76, 'Main tap target stays large without oversized spacing');
+ check(!mobile || window.innerWidth === 390, '390 px mobile viewport');
+ check(!mobile || !realBootstrap || matchMedia('(max-device-width: 854px)').matches, 'Native mobile theme applies');
  check(document.documentElement.scrollWidth <= window.innerWidth, 'No horizontal overflow');
  check(find('.vs-header a').getAttribute('href') === '/cgi-bin/luci/admin/services/pbr', 'PBR link');
+ check(style('body > header').position === 'sticky', 'Fixture includes the global Bootstrap header rule');
+ check(style(header).position === 'static' && style(header).backgroundImage === 'none', 'VPN title does not get the router navbar');
+ check(style('.vpn-selector').backgroundColor === 'rgba(0, 0, 0, 0)', 'No second page background');
+ check(style(panel).backgroundColor === style('body').backgroundColor, 'Panels follow the active LuCI surface');
+ check(style(':root').colorScheme === (dark ? 'dark' : 'light'), 'Explicit LuCI color scheme');
+ check(parseFloat(style(header + ' h2').fontSize) <= 24, 'LuCI title scale');
+ check(rect(header).left - rect('#view').left >= 8 && rect(panel + ' h3').left - rect(panel).left >= 12, 'Page and card insets');
+ check(rect('.vs-top').top - rect(header).bottom >= 8 && rect('.vs-top').top - rect(header).bottom <= 16, 'Compact header spacing');
+ check(rect('.vs-hero').height <= 220, 'Compact connection card');
+ check(rect('#vs-search').right <= rect(servers).right - 10, 'Search remains inside padded panel');
+ check(rect(subscriptions).top >= rect('.vs-top').bottom + 8 && rect(servers).top >= rect(subscriptions).bottom + 8, 'Subscriptions appear directly before the server list');
+ check(find(subscriptions).compareDocumentPosition(find(servers)) & Node.DOCUMENT_POSITION_FOLLOWING, 'Readable DOM order matches visual order');
+
+ target('edit:a').focus();
+ const scrollBefore = window.scrollY;
+ status.subscriptions[0].host = 'new-a.invalid';
+ await interval();
+ check(document.activeElement === target('edit:a') && Math.abs(window.scrollY - scrollBefore) <= 1, 'Subscription polling keeps focus and scroll position');
  if (mobile) {
   await expectCall('power', 'vpn_disable');
   return;
@@ -202,30 +240,37 @@ async function exercise(source, resources, mobile) {
  document.querySelector('.vpn-selector').remove();
  status.vpn_enabled = true;
  status.vpn_available = true;
- document.body.append(view.render(await view.load()));
+ find('#view').append(view.render(await view.load()));
  check(target('power').disabled && target('manual:de').disabled && target('edit:a').disabled, 'Read-only rights');
  check(text('.vs-power-title') === 'VPN включён', 'Read-only rights preserve real status');
 
  permission = true;
  failStatus = true;
  document.querySelector('.vpn-selector').remove();
- document.body.append(view.render(await view.load()));
+ find('#view').append(view.render(await view.load()));
  check(target('power').disabled && text('.vs-notice').includes('offline test'), 'Initial status failure');
  failStatus = false;
  await interval();
  check(!target('power').disabled && text('.vs-power-title') === 'VPN включён', 'Recovers from initial status failure');
 }
 
-test('VPN Servers LuCI route in browser: desktop actions and mobile layout', { skip: !chrome && 'Set CHROMIUM_BIN to run the browser fixture' }, () => {
+test('VPN Servers LuCI route in browser: actions, Bootstrap themes, desktop and mobile spacing', { skip: !chrome && 'Set CHROMIUM_BIN to run the browser fixture' }, () => {
  assert.equal(view, 'vpn-selector/overview');
  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'vpn-selector-ui-'));
  try {
-  for (const mobile of [false, true]) {
+  if (bootstrapDir)
+   for (const name of ['cascade.css', 'mobile.css']) fs.copyFileSync(path.join(bootstrapDir, name), path.join(tmp, name));
+  const desktopTheme = bootstrapDir ? '<link rel="stylesheet" href="cascade.css">' : '<style>' + bootstrapCollision + '</style>';
+  const mobileTheme = bootstrapDir ? '<link rel="stylesheet" media="only screen and (max-device-width: 854px)" href="mobile.css">' : '';
+  for (const dark of [false, true]) for (const mobile of [false, true]) {
    // Use an iframe for mobile: headless Chrome otherwise imposes a minimum window width.
    const descriptor = JSON.stringify(source).replace(/<\/script/gi, '<\\/script');
-   const fixture = '<!doctype html><meta charset="utf-8"><style>body{margin:8px;font:16px sans-serif}</style><script>' +
+   const fixture = '<!doctype html><html data-darkmode="' + dark + '"><meta charset="utf-8">' +
+    '<meta name="viewport" content="width=device-width, initial-scale=1">' + desktopTheme + mobileTheme +
+    '<body data-page="admin-services-vpn-selector"><header><a class="brand">OpenWrt</a><ul class="nav"><li>Services</li></ul></header>' +
+    '<div id="maincontent" class="container"><div id="view"></div></div><script>' +
     'addEventListener("DOMContentLoaded",()=>(' + exercise.toString() + ')(' + descriptor + ',' +
-    JSON.stringify(pathToFileURL(resources).href) + ',' + mobile + ')' +
+    JSON.stringify(pathToFileURL(resources).href) + ',' + mobile + ',' + dark + ',' + !!bootstrapDir + ')' +
     '.then(()=>report("PASS")).catch((e)=>report(e.stack)));' +
     'function report(result){if(top===self)document.body.dataset.test=result;else top.postMessage({result},"*")}</script>';
    const entry = path.join(tmp, 'admin-services-vpn-selector.html');
@@ -237,13 +282,15 @@ test('VPN Servers LuCI route in browser: desktop actions and mobile layout', { s
    } else fs.writeFileSync(entry, fixture);
    const child = spawnSync(chrome, [
     '--headless', '--disable-background-networking', '--disable-component-update', '--disable-sync', '--no-first-run',
-    '--no-default-browser-check', '--disable-features=OptimizationHints,MediaRouter', '--window-size=1280,920',
-    '--user-data-dir=' + path.join(tmp, mobile ? 'mobile-profile' : 'desktop-profile'),
+    '--no-default-browser-check', '--disable-features=OptimizationHints,MediaRouter',
+    mobile ? '--screen-info={390x844}' : '--window-size=1280,920',
+    '--user-data-dir=' + path.join(tmp, dark + '-' + mobile + '-profile'),
     '--virtual-time-budget=5000', '--dump-dom', pathToFileURL(entry).href
    ], { encoding: 'utf8', timeout: 35000, maxBuffer: 2 * 1024 * 1024 });
    assert.ifError(child.error);
    assert.equal(child.status, 0, child.stderr);
-   assert.match(child.stdout, /<body data-test="PASS"/, child.stdout.match(/<body[^>]*>/)?.[0] || child.stderr);
+   assert.match(child.stdout, /<body[^>]*data-test="PASS"/,
+    (dark ? 'Dark' : 'Light') + (mobile ? ' mobile: ' : ' desktop: ') + (child.stdout.match(/<body[^>]*>/)?.[0] || child.stderr));
   }
  } finally {
   fs.rmSync(tmp, { recursive: true, force: true });

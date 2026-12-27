@@ -74,7 +74,7 @@ return view.extend({
   }, E('span', { 'class': 'vs-power-icon', 'aria-hidden': 'true' }));
   var powerLabel = E('p', { 'class': 'vs-power-label' });
   var powerDescription = E('p', { 'class': 'vs-hero-caption', 'id': 'vs-power-description' });
-  hero.append(E('p', { 'class': 'vs-kicker' }, 'МАРШРУТИЗАЦИЯ'), powerTitle, power, powerLabel, powerDescription);
+  hero.append(power, E('div', { 'class': 'vs-power-copy' }, [powerTitle, powerLabel, powerDescription]));
   var selected = E('section', { 'class': 'vs-panel vs-selected', 'aria-labelledby': 'vs-selected-title' });
   var notice = E('div', { 'class': 'vs-notice', 'role': 'status', 'aria-atomic': 'true' });
   var subscriptions = E('div', { 'class': 'vs-subscriptions' });
@@ -95,7 +95,8 @@ return view.extend({
 
   function button(label, key, handler, style) {
    return E('button', {
-    'type': 'button', 'class': 'vs-btn' + (style ? ' vs-btn--' + style : ''),
+    'type': 'button', 'class': 'cbi-button vs-btn' +
+     (style === 'primary' ? ' cbi-button-action' : style === 'danger' ? ' cbi-button-negative' : ''),
     'disabled': blocked() ? true : null, 'data-vs-focus': key,
     'click': handler
    }, label);
@@ -209,7 +210,7 @@ return view.extend({
     enabled ? 'Через VPN идут только соединения, для которых настроены правила PBR.' :
      'Правила VPN на паузе. Новые соединения идут по обычному маршруту (как правило, через WAN). Проверки и выбор сервера остаются доступны.';
 
-   hero.className = 'vs-hero vs-hero--' + (powerPending ? 'pending' : available && enabled ? 'on' : 'off');
+   hero.className = 'vs-panel vs-hero vs-hero--' + (powerPending ? 'pending' : available && enabled ? 'on' : 'off');
    if (powerTitle.textContent !== state) powerTitle.textContent = state;
    power.disabled = !!blocked() || !available;
    power.setAttribute('aria-label', label);
@@ -362,28 +363,28 @@ return view.extend({
   }
 
   root.appendChild(E('link', { 'rel': 'stylesheet', 'href': L.resource('view/vpn-selector/overview.css') }));
-  root.appendChild(E('header', { 'class': 'vs-header' }, [
-   E('p', { 'class': 'vs-kicker' }, 'OPENWRT / СЕТЬ'),
+  // LuCI Bootstrap styles every <header> as the sticky router navigation.
+  root.appendChild(E('div', { 'class': 'vs-header' }, [
    E('h2', {}, 'VPN-селектор'),
    E('p', { 'class': 'vs-muted' }, ['Выбор сервера для трафика по правилам ',
     E('a', { 'href': L.url('admin/services/pbr') }, 'PBR → Policies'), '.'])
   ]));
   root.appendChild(E('div', { 'class': 'vs-top' }, [hero, selected]));
   root.appendChild(notice);
+  root.appendChild(E('section', { 'class': 'vs-panel', 'aria-labelledby': 'vs-subscriptions-title' }, [
+   E('h3', { 'id': 'vs-subscriptions-title' }, 'Подписки'), subscriptions
+  ]));
   root.appendChild(E('section', { 'class': 'vs-panel vs-server-panel', 'aria-labelledby': 'vs-servers-title' }, [
    E('div', { 'class': 'vs-panel-head vs-server-head' }, [
     E('div', {}, [E('h3', { 'id': 'vs-servers-title' }, 'Серверы'), count]),
     E('div', { 'class': 'vs-search' }, [E('label', { 'for': 'vs-search' }, 'Поиск серверов'), search])
    ]), rows, empty
   ]));
-  root.appendChild(E('section', { 'class': 'vs-panel', 'aria-labelledby': 'vs-subscriptions-title' }, [
-   E('h3', { 'id': 'vs-subscriptions-title' }, 'Подписки'), subscriptions
-  ]));
   root.appendChild(E('details', { 'class': 'vs-panel vs-help' }, [
    E('summary', {}, 'Как работает автовыбор'),
    E('p', {}, 'Весь список проверяется примерно раз в 3 минуты, выбранный сервер — раз в 30 секунд. При двух неудачных проверках выбирается доступный запасной. Переход на более быстрый вариант требует двух замеров, выигрыша не менее 20% и 30 мс и паузы 3 минуты после прошлой смены.'),
    E('p', {}, 'Пинг HTTPS — время запроса через VPN, а не ICMP-пинг и не скорость скачивания. Страна указана по названию из подписки. Автопереключение применяется к новым соединениям; уже открытые соединения остаются на прежнем сервере.'),
-   E('p', {}, 'Подписка обновляется раз в 6 часов. Неудачное обновление сохраняет прежние серверы; повторная попытка — через 15 минут.'),
+   E('p', {}, 'Активная подписка обновляется примерно каждые 30 минут. При ошибке прежние серверы сохраняются, а повторная попытка выполняется через 15 минут.'),
    meta
   ]));
   paint();
