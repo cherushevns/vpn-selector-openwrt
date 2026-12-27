@@ -1,7 +1,7 @@
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=luci-app-vpn-selector
-PKG_VERSION:=1.0.1
+PKG_VERSION:=1.0.2
 PKG_RELEASE:=1
 PKG_BUILD_DIR:=$(BUILD_DIR)/$(PKG_NAME)-$(PKG_VERSION)
 
@@ -72,6 +72,25 @@ for name in vpn-selector-manager vpn-selector-xray; do
 		}
 	fi
 done
+# rc.common removes K?? links. Migrate the old non-padded stop link without
+# enabling a service whose previous start link was removed by the admin.
+name=vpn-selector-manager
+link="$$root/etc/init.d/$$name"
+target="/usr/libexec/vpn-selector/init/$$name"
+old="$$root/etc/rc.d/K9$$name"
+start="$$root/etc/rc.d/S99$$name"
+stop="$$root/etc/rc.d/K09$$name"
+relative="../init.d/$$name"
+if [ "$${PKG_UPGRADE}" = 1 ] && [ -L "$$link" ] && [ "$$(readlink "$$link")" = "$$target" ] &&
+	[ -L "$$old" ] && [ "$$(readlink "$$old")" = "$$relative" ] &&
+	[ -L "$$start" ] && [ "$$(readlink "$$start")" = "$$relative" ]; then
+	if [ ! -e "$$stop" ] && [ ! -L "$$stop" ]; then
+		ln -s "$$relative" "$$stop" || exit 1
+	elif [ ! -L "$$stop" ] || [ "$$(readlink "$$stop")" != "$$relative" ]; then
+		echo "VPN Selector will not overwrite existing $$stop" >&2
+		exit 1
+	fi
+fi
 # Quiesce only our own running services before replacing executable code.
 if [ -z "$$root" ] && [ "$${PKG_UPGRADE}" = 1 ]; then
 	for name in vpn-selector-manager vpn-selector-xray; do
@@ -92,6 +111,13 @@ for name in vpn-selector-manager vpn-selector-xray; do
 		ln -s "$$target" "$$link" || exit 1
 	fi
 done
+name=vpn-selector-manager
+old="$$root/etc/rc.d/K9$$name"
+link="$$root/etc/init.d/$$name"
+if [ -L "$$link" ] && [ "$$(readlink "$$link")" = "/usr/libexec/vpn-selector/init/$$name" ] &&
+	[ -L "$$old" ] && [ "$$(readlink "$$old")" = "../init.d/$$name" ]; then
+	rm -f "$$old" || exit 1
+fi
 if [ -z "$$root" ]; then
 	[ ! -x /etc/init.d/rpcd ] || /etc/init.d/rpcd reload >/dev/null 2>&1 || true
 	# Start only services the administrator already opted into, on APK upgrade.
@@ -115,6 +141,12 @@ for name in vpn-selector-manager vpn-selector-xray; do
 	[ -L "$$link" ] && [ "$$(readlink "$$link")" = "$$target" ] || continue
 	if [ -z "$$root" ] && "$$link" running; then "$$link" stop || exit 1; fi
 	"$${SHELL:-/bin/sh}" "$$root/etc/rc.common" "$$link" disable || exit 1
+	if [ "$$name" = vpn-selector-manager ]; then
+		old="$$root/etc/rc.d/K9$$name"
+		if [ -L "$$old" ] && [ "$$(readlink "$$old")" = "../init.d/$$name" ]; then
+			rm -f "$$old" || exit 1
+		fi
+	fi
 	rm -f "$$link" || exit 1
 done
 exit 0

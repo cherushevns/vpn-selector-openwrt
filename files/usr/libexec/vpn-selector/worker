@@ -145,7 +145,7 @@ while :; do
  update_file="$BASE/update.json"
  [ -f "$RUN/update.json" ] && update_file="$RUN/update.json"
  attempted=$(jq -r '.attempt // 0' "$update_file" 2>/dev/null || echo 0)
- interval=21600
+ interval=1800
  [ "$(jq -r '.ok // false' "$update_file" 2>/dev/null)" = true ] || interval=900
  # A clean install is inert until the owner adds an active subscription.
  has_url=$(jq -er 'if (.url | type) == "string" then (.url | startswith("https://")) else false end' "$BASE/settings.json" 2>/dev/null) || has_url=false

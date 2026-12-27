@@ -41,13 +41,25 @@ network_sums > "$work/after"
 cmp "$work/before" "$work/after"
 mkdir -p -m 700 /etc/vpn-selector
 printf '%s\n' '{"fixture":true}' >/etc/vpn-selector/settings.json
+/etc/init.d/vpn-selector-manager enable
+/etc/init.d/vpn-selector-manager start
+/etc/init.d/vpn-selector-manager running
+/etc/init.d/vpn-selector-xray enable
+[ ! -e /tmp/vpn-selector/xray-core ]
 if [ -n "$upgrade" ]; then
 	apk verify "$upgrade"
 	apk --force-non-repository add "$upgrade"
-	[ -z "$(find /etc/rc.d -name '*vpn-selector*' -print)" ]
+	/etc/init.d/vpn-selector-manager enabled
+	/etc/init.d/vpn-selector-manager running
+	/etc/init.d/vpn-selector-xray enabled
 	grep -qF '{"fixture":true}' /etc/vpn-selector/settings.json
 fi
+if [ "${VPN_SELECTOR_TEST_XRAY:-}" = yes ]; then
+	/usr/libexec/vpn-selector/xray-bootstrap --prepare
+	/tmp/vpn-selector/xray-core/xray version | grep -q '^Xray 26\.10\.31 '
+fi
 apk del luci-app-vpn-selector
+[ -z "$(find /etc/rc.d -name '*vpn-selector*' -print)" ]
 [ ! -L /etc/init.d/vpn-selector-manager ]
 [ ! -L /etc/init.d/vpn-selector-xray ]
 [ ! -f /www/luci-static/resources/view/vpn-selector/overview.js ]
