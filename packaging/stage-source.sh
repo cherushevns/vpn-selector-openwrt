@@ -8,6 +8,7 @@ install -d -m 755 "$input"
 chmod 755 "$2" "$input"
 for f in \
 	packaging/openwrt/Makefile packaging/openwrt/xray-bootstrap \
+	packaging/openwrt/po/ui.ru.po packaging/openwrt/po/errors.ru.po packaging/openwrt/po/menu.ru.po \
 	packaging/openwrt/init.d/vpn-selector-manager packaging/openwrt/init.d/vpn-selector-xray \
 	packaging/sdk-build.sh packaging/stage-source.sh \
 	files/usr/libexec/vpn-selector/worker \
@@ -18,6 +19,7 @@ for f in \
 	files/usr/share/luci/menu.d/luci-app-vpn-selector.json \
 	files/usr/share/rpcd/acl.d/luci-app-vpn-selector.json \
 	files/www/luci-static/resources/view/vpn-selector/overview.js \
+	files/www/luci-static/resources/view/vpn-selector/error-text.js \
 	files/www/luci-static/resources/view/vpn-selector/overview.css
 do
 	[ ! -L "$repo/$f" ] || { echo "Refusing link: $f" >&2; exit 1; }

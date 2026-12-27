@@ -35,6 +35,20 @@ apk info --installed luci-app-vpn-selector
 [ ! -e /etc/xray/config.json ]
 [ -f /www/luci-static/resources/view/vpn-selector/overview.css ]
 [ -f /www/luci-static/resources/view/vpn-selector/overview.js ]
+check_localization() {
+	[ -f /www/luci-static/resources/view/vpn-selector/error-text.js ]
+	for catalog in ui errors menu; do
+		test -s "/usr/lib/lua/luci/i18n/vpn-selector-$catalog.ru.lmo"
+	done
+	ucode -e "
+		import { load_catalog, change_catalog, translate } from 'luci.core';
+		load_catalog('ru', '/usr/lib/lua/luci/i18n');
+		change_catalog('ru');
+		assert(translate('VPN Servers') == 'VPN-селектор');
+	"
+}
+# If an upgrade follows, the starting package can predate localization.
+if [ -z "$upgrade" ]; then check_localization; fi
 /usr/libexec/rpcd/luci.vpn-selector list | jq -e 'has("status") and has("action")'
 printf '{}' | /usr/libexec/rpcd/luci.vpn-selector call status | jq -es 'length == 1 and (.[0] | type == "object" and (has("error")|not))'
 network_sums > "$work/after"
@@ -49,6 +63,7 @@ printf '%s\n' '{"fixture":true}' >/etc/vpn-selector/settings.json
 if [ -n "$upgrade" ]; then
 	apk verify "$upgrade"
 	apk --force-non-repository add "$upgrade"
+	check_localization
 	/etc/init.d/vpn-selector-manager enabled
 	/etc/init.d/vpn-selector-manager running
 	/etc/init.d/vpn-selector-xray enabled
@@ -63,6 +78,10 @@ apk del luci-app-vpn-selector
 [ ! -L /etc/init.d/vpn-selector-manager ]
 [ ! -L /etc/init.d/vpn-selector-xray ]
 [ ! -f /www/luci-static/resources/view/vpn-selector/overview.js ]
+[ ! -f /www/luci-static/resources/view/vpn-selector/error-text.js ]
+for catalog in ui errors menu; do
+	[ ! -e "/usr/lib/lua/luci/i18n/vpn-selector-$catalog.ru.lmo" ]
+done
 grep -qF '{"fixture":true}' /etc/vpn-selector/settings.json
 network_sums > "$work/after"
 cmp "$work/before" "$work/after"

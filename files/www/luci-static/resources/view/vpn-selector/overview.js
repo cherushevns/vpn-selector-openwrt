@@ -3,29 +3,55 @@
 'require rpc';
 'require poll';
 'require ui';
+'require view.vpn-selector.error-text as errorText';
+
+// The server resolves LuCI's configured language (including Auto) and sets <html lang>.
+var language = /^ru(?:[-_]|$)/i.test(document.documentElement.lang) ? 'ru' : 'en';
+
+function t(msgid, context) {
+ return language === 'ru' && typeof _ === 'function' ? _(msgid, context || 'vpn-selector-ui') : msgid;
+}
+
+// Positional placeholders let translations reorder values and keep embedded nodes as DOM.
+function parts(msgid) {
+ var args = arguments;
+ return t(msgid).split(/(%[1-9][0-9]*\$s)/).map(function(part) {
+  var match = /^%([1-9][0-9]*)\$s$/.exec(part);
+  return match && +match[1] < args.length ? args[+match[1]] : part;
+ });
+}
+
+function format() {
+ return parts.apply(null, arguments).join('');
+}
+
+function notify(body, type) {
+ var banner = ui.addNotification(null, E('p', {}, body), type);
+ if (!banner) return;
+ banner.lang = language;
+ // LuCI creates its own button from the page-wide catalog; keep it in our locale.
+ var dismiss = banner.querySelector('button');
+ if (dismiss) dismiss.textContent = t('Dismiss');
+}
 
 var getStatus = rpc.declare({ object: 'luci.vpn-selector', method: 'status', expect: {} });
 var runAction = rpc.declare({ object: 'luci.vpn-selector', method: 'action', params: ['action', 'id', 'url', 'name', 'device'], expect: {} });
 
 var actions = {
- vpn_enable: 'Включаем VPN…',
- vpn_disable: 'Выключаем VPN…',
- auto: 'Подбираем сервер…',
- manual: 'Переключаем сервер…',
- probe: 'Проверяем выбранный сервер…',
- refresh: 'Обновляем подписку…',
- 'switch-subscription': 'Проверяем новую подписку…',
- 'add-subscription': 'Добавляем подписку…',
- 'edit-subscription': 'Сохраняем подписку…',
- 'delete-subscription': 'Удаляем подписку…'
+ vpn_enable: t('Turning VPN on…'),
+ vpn_disable: t('Turning VPN off…'),
+ auto: t('Selecting a server…'),
+ manual: t('Switching servers…'),
+ probe: t('Checking the selected server…'),
+ refresh: t('Refreshing the subscription…'),
+ 'switch-subscription': t('Checking the new subscription…'),
+ 'add-subscription': t('Adding the subscription…'),
+ 'edit-subscription': t('Saving the subscription…'),
+ 'delete-subscription': t('Deleting the subscription…')
 };
 
 function date(ts) {
- return ts ? new Date(ts * 1000).toLocaleString() : 'ещё не выполнялось';
-}
-
-function message(error) {
- return error && error.message ? error.message : String(error || 'Не удалось получить данные');
+ return ts ? new Date(ts * 1000).toLocaleString(language) : t('Not yet');
 }
 
 function pill(label, tone) {
@@ -43,9 +69,9 @@ function aliases(node) {
 }
 
 function nodeHealth(node) {
- if (node.alive === true) return [node.delay == null ? 'Доступен' : node.delay + ' мс', 'good'];
- if (node.alive === false) return ['Нет ответа', 'bad'];
- return ['Нет свежего замера', 'neutral'];
+ if (node.alive === true) return [node.delay == null ? t('Reachable') : format('%1$s ms', node.delay), 'good'];
+ if (node.alive === false) return [t('No response'), 'bad'];
+ return [t('No recent check'), 'neutral'];
 }
 
 return view.extend({
@@ -54,17 +80,17 @@ return view.extend({
  handleReset: null,
 
  load: function() {
-  return getStatus().catch(function(error) { return { error: message(error) }; });
+  return getStatus().catch(function() { return { error: true }; });
  },
 
  render: function(initial) {
   var readOnly = this.readonly || (typeof L.hasViewPermission === 'function' && !L.hasViewPermission());
   var data = initial && (initial.error || Array.isArray(initial.nodes)) ? initial :
-   { error: 'Роутер не вернул статус VPN' };
-  var stale = !!data.error, query = '', focusReturn = null;
+   { error: true };
+  var stale = !!data.error, statusError = data.error, query = '', focusReturn = null;
   var sending = false, activeAction = '', request = 0, lastJob = data.job && data.job.time || 0;
   var aliasState = Object.create(null);
-  var root = E('div', { 'class': 'vpn-selector' });
+  var root = E('div', { 'class': 'vpn-selector', 'lang': language });
   var hero = E('section', { 'class': 'vs-hero', 'aria-labelledby': 'vs-power-title' });
   var powerTitle = E('h3', { 'id': 'vs-power-title', 'class': 'vs-power-title', 'aria-live': 'polite' });
   var power = E('button', {
@@ -79,11 +105,11 @@ return view.extend({
   var notice = E('div', { 'class': 'vs-notice', 'role': 'status', 'aria-atomic': 'true' });
   var subscriptions = E('div', { 'class': 'vs-subscriptions' });
   var count = E('p', { 'class': 'vs-muted vs-count', 'aria-live': 'polite' });
-  var rows = E('ul', { 'class': 'vs-nodes', 'aria-label': 'Серверы' });
+  var rows = E('ul', { 'class': 'vs-nodes', 'aria-label': t('Servers') });
   var empty = E('p', { 'class': 'vs-muted vs-empty', 'role': 'status' });
   var meta = E('dl', { 'class': 'vs-meta' });
   var search = E('input', {
-   'id': 'vs-search', 'type': 'search', 'placeholder': 'Страна, сервер или протокол',
+   'id': 'vs-search', 'type': 'search', 'placeholder': t('Country, server, or protocol'),
    'autocomplete': 'off', 'aria-describedby': 'vs-server-count',
    'input': function(ev) { query = ev.target.value.trim().toLocaleLowerCase(); paintRows(); }
   });
@@ -107,26 +133,30 @@ return view.extend({
   }
 
   function fetchStatus() {
-   var current = ++request;
+   var current = ++request, responseError;
    return getStatus().then(function(status) {
     if (current !== request) return;
-    if (!status || status.error || !Array.isArray(status.nodes))
-     throw new Error(status && status.error || 'Роутер не вернул статус VPN');
+    if (!status || status.error || !Array.isArray(status.nodes)) {
+     responseError = status && status.error;
+     throw new Error();
+    }
     function visibleStatus(key, value) { return key === 'updated' ? undefined : value; }
     var changed = stale || JSON.stringify(data, visibleStatus) !== JSON.stringify(status, visibleStatus);
     data = status;
     stale = false;
+    statusError = null;
     if (data.job && data.job.time > lastJob) {
      if ((lastJob || activeAction) && data.job.message)
-      ui.addNotification(null, E('p', {}, data.job.message), data.job.ok ? 'info' : 'error');
+      notify(errorText.translate(data.job.message, t), data.job.ok ? 'info' : 'error');
      lastJob = data.job.time;
     }
     if (!data.busy && !sending) activeAction = '';
     if (changed) paint();
-   }).catch(function(error) {
-    if (current !== request || stale) return;
+   }).catch(function() {
+    if (current !== request || (stale && statusError === responseError)) return;
     stale = true;
-    if (!Array.isArray(data.nodes)) data = { error: message(error) };
+    statusError = responseError;
+    if (!Array.isArray(data.nodes)) data = { error: true };
     paint();
    });
   }
@@ -143,11 +173,14 @@ return view.extend({
    ++request; // An earlier poll cannot replace the status of this action.
    paint();
    return runAction(action, id || '', url || '', name || '', device || '').then(function(result) {
-    if (!result || result.ok !== true || result.error)
-     throw new Error(result && result.error || 'Роутер не принял запрос');
+    if (!result || result.ok !== true || result.error) {
+     notify(result && result.error ? errorText.translate(result.error, t) :
+      t('The router did not accept the request.'), 'error');
+     return false;
+    }
     return fetchStatus().then(function() { return true; });
-   }).catch(function(error) {
-    ui.addNotification(null, E('p', {}, message(error)), 'error');
+   }).catch(function() {
+    notify(t('Could not send the request to the router.'), 'error');
     return false;
    }).finally(function() {
     sending = false;
@@ -160,61 +193,63 @@ return view.extend({
    var name = E('input', { 'id': 'vs-sub-name', 'type': 'text', 'value': item ? item.name : '',
     'maxlength': 80, 'style': 'width:100%' });
    var url = E('input', { 'id': 'vs-sub-url', 'type': 'password', 'autocomplete': 'new-password',
-    'placeholder': item ? 'Пусто — сохранить прежнюю' : 'https://…',
+    'placeholder': item ? t('Leave blank to keep the current link') : 'https://…',
     'disabled': item && item.active ? true : null, 'style': 'width:100%' });
    var device = E('input', { 'type': 'checkbox', 'checked': item && item.device ? true : null,
     'disabled': item && item.active ? true : null });
-   ui.showModal(item ? 'Изменить подписку' : 'Добавить подписку', [
-    E('p', {}, [E('label', { 'for': 'vs-sub-name' }, 'Название подписки'), name]),
-    E('p', {}, [E('label', { 'for': 'vs-sub-url' }, 'HTTPS-ссылка подписки'), url]),
-    E('label', {}, [device, ' Передавать провайдеру идентификатор роутера (нужно для KavkazVPN)']),
-    E('p', {}, 'Это может занять слот устройства у провайдера. Ссылка хранится только на роутере. Сохранение не переключает VPN.'),
-    item && item.active ? E('p', {}, 'У активной подписки можно менять название. Для изменения ссылки сначала подключите другую подписку.') : '',
+   var modal = ui.showModal(item ? t('Edit subscription') : t('Add subscription'), [
+    E('p', {}, [E('label', { 'for': 'vs-sub-name' }, t('Subscription name')), name]),
+    E('p', {}, [E('label', { 'for': 'vs-sub-url' }, t('Subscription HTTPS link')), url]),
+    E('label', {}, [device, ' ', t('Send the router ID to the provider (required for KavkazVPN)')]),
+    E('p', {}, t('This may use a device slot with your provider. The link is stored only on the router. Saving does not switch your VPN connection.')),
+    item && item.active ? E('p', {}, t('You can rename the active subscription. To change its link, switch to another subscription first.')) : '',
     E('div', { 'class': 'right' }, [
-     E('button', { 'type': 'button', 'class': 'cbi-button', 'click': ui.hideModal }, 'Отмена'), ' ',
+     E('button', { 'type': 'button', 'class': 'cbi-button', 'click': ui.hideModal }, t('Cancel')), ' ',
      E('button', { 'type': 'button', 'class': 'cbi-button cbi-button-apply', 'click': function(ev) {
       var save = ev.currentTarget;
       save.disabled = true;
       submit(item ? 'edit-subscription' : 'add-subscription', item ? item.id : '',
        url.value.trim(), name.value.trim(), device.checked ? 'yes' : 'no')
        .then(function(ok) { if (ok) ui.hideModal(); else save.disabled = false; });
-     } }, 'Сохранить')
+     } }, t('Save'))
     ])
    ]);
+   modal.lang = language;
   }
 
   function removeSubscription(item) {
-   ui.showModal('Удалить подписку?', [
-    E('p', {}, 'Удалить «' + item.name + '» из роутера? Активное подключение сохранится.'),
+   var modal = ui.showModal(t('Delete subscription?'), [
+    E('p', {}, format('Delete “%1$s” from the router? The active connection will stay in place.', item.name)),
     E('div', { 'class': 'right' }, [
-     E('button', { 'type': 'button', 'class': 'cbi-button', 'click': ui.hideModal }, 'Отмена'), ' ',
+     E('button', { 'type': 'button', 'class': 'cbi-button', 'click': ui.hideModal }, t('Cancel')), ' ',
      E('button', { 'type': 'button', 'class': 'cbi-button cbi-button-negative', 'click': function(ev) {
       var remove = ev.currentTarget;
       remove.disabled = true;
       submit('delete-subscription', item.id)
        .then(function(ok) { if (ok) ui.hideModal(); else remove.disabled = false; });
-     } }, 'Удалить')
+     } }, t('Delete'))
     ])
    ]);
+   modal.lang = language;
   }
 
   function paintHero() {
    var enabled = data.vpn_enabled, known = typeof enabled === 'boolean' && !stale;
    var available = known && data.vpn_available !== false;
    var powerPending = (activeAction === 'vpn_enable' || activeAction === 'vpn_disable') && (sending || data.busy);
-   var state = powerPending ? actions[activeAction] : stale ? 'Статус неизвестен' :
-    !available ? 'Переключатель недоступен' : enabled ? 'VPN включён' : 'VPN выключен';
-   var label = !available ? 'Управление недоступно' : enabled ? 'Выключить VPN' : 'Включить VPN';
-   var description = stale ? 'Не удалось подтвердить состояние VPN.' :
-    !available ? data.vpn_message || 'Роутер пока не сообщил состояние переключателя.' :
-    enabled ? 'Через VPN идут только соединения, для которых настроены правила PBR.' :
-     'Правила VPN на паузе. Новые соединения идут по обычному маршруту (как правило, через WAN). Проверки и выбор сервера остаются доступны.';
+   var state = powerPending ? actions[activeAction] : stale ? t('Status unknown') :
+    !available ? t('VPN switch unavailable') : enabled ? t('VPN is on') : t('VPN is off');
+   var label = !available ? t('VPN controls unavailable') : enabled ? t('Turn VPN off') : t('Turn VPN on');
+   var description = stale ? t('Could not confirm the VPN status.') :
+    !available ? (data.vpn_message ? errorText.translate(data.vpn_message, t) : t('The router has not reported the VPN switch status yet.')) :
+    enabled ? t('Only traffic matched by VPN rules in PBR is routed through the VPN.') :
+     t('VPN rules are paused. New connections normally use the default WAN route unless another rule applies. Server checks and selection are still available.');
 
    hero.className = 'vs-panel vs-hero vs-hero--' + (powerPending ? 'pending' : available && enabled ? 'on' : 'off');
    if (powerTitle.textContent !== state) powerTitle.textContent = state;
    power.disabled = !!blocked() || !available;
    power.setAttribute('aria-label', label);
-   powerLabel.textContent = powerPending ? 'Ждём подтверждения роутера' : readOnly ? 'Только просмотр' : label;
+   powerLabel.textContent = powerPending ? t('Waiting for the router to confirm') : readOnly ? t('Read-only') : label;
    powerDescription.textContent = description;
   }
 
@@ -222,28 +257,28 @@ return view.extend({
    var nodes = data.nodes || [], active = nodes.find(function(node) { return node.id === data.active; });
    var manual = data.mode === 'manual';
    var healthy = nodes.filter(function(node) { return node.alive === true; }).length;
-   var probe = stale ? ['Статус проверки неизвестен', 'neutral'] :
-    activeAction === 'probe' && (sending || data.busy) ? ['Проверяем HTTPS…', 'wait'] :
-    data.probe_ok === true ? ['HTTPS работает', 'good'] :
-    data.probe_ok === false ? ['HTTPS не отвечает', 'bad'] : ['Ожидает проверки HTTPS', 'neutral'];
+   var probe = stale ? [t('Check status unknown'), 'neutral'] :
+    activeAction === 'probe' && (sending || data.busy) ? [t('Checking HTTPS…'), 'wait'] :
+    data.probe_ok === true ? [t('HTTPS check passed'), 'good'] :
+    data.probe_ok === false ? [t('HTTPS check failed'), 'bad'] : [t('Waiting for an HTTPS check'), 'neutral'];
    selected.replaceChildren(
     E('div', { 'class': 'vs-panel-head' }, [
-     E('h3', { 'id': 'vs-selected-title' }, 'Выбранный сервер'),
-     pill(manual ? 'Ручной выбор' : 'Автовыбор', manual ? 'neutral' : 'accent')
+     E('h3', { 'id': 'vs-selected-title' }, t('Selected server')),
+     pill(manual ? t('Manual selection') : t('Auto-select'), manual ? 'neutral' : 'accent')
     ]),
-    E('p', { 'class': 'vs-selected-name' }, active ? active.name : 'Сервер ещё не выбран'),
-    E('p', { 'class': 'vs-protocol' }, active ? protocol(active) : 'Серверы появятся после загрузки подписки.'),
+    E('p', { 'class': 'vs-selected-name' }, active ? active.name : t('No server selected yet')),
+    E('p', { 'class': 'vs-protocol' }, active ? protocol(active) : t('Servers appear after the subscription loads.')),
     E('div', { 'class': 'vs-pills' }, [
      pill(probe[0], probe[1]),
-     active && active.alive === true && active.delay != null ? pill(active.delay + ' мс', 'neutral') : ''
+     active && active.alive === true && active.delay != null ? pill(format('%1$s ms', active.delay), 'neutral') : ''
     ]),
     E('p', { 'class': 'vs-muted vs-selected-count' },
-     'Доступны ' + healthy + ' из ' + nodes.length + ' · Профилей в подписке: ' + (data.profiles || 0)),
-    manual ? E('p', { 'class': 'vs-muted' }, 'Сервер закреплён. Чтобы снова подбирать сервер автоматически, включите автовыбор.') : '',
+     format('Reachable: %1$s of %2$s · Subscription profiles: %3$s', healthy, nodes.length, data.profiles || 0)),
+    manual ? E('p', { 'class': 'vs-muted' }, t('This server is pinned. Turn on automatic selection to let the router choose again.')) : '',
     E('div', { 'class': 'vs-actions' }, [
-     actionButton('Автоматический выбор', 'auto', '', 'primary'),
-     actionButton('Проверить выбранный', 'probe'),
-     actionButton('Обновить подписку', 'refresh')
+     actionButton(t('Select automatically'), 'auto', '', 'primary'),
+     actionButton(t('Check selected server'), 'probe'),
+     actionButton(t('Refresh subscription'), 'refresh')
     ])
    );
   }
@@ -265,41 +300,41 @@ return view.extend({
     var bDelay = b.alive === true && b.delay != null ? b.delay : Infinity;
     return aDelay - bDelay || String(a.name).localeCompare(String(b.name));
    });
-   var text = query ? 'Найдено: ' + filtered.length + ' из ' + nodes.length : 'Всего: ' + nodes.length;
+   var text = query ? format('Found: %1$s of %2$s', filtered.length, nodes.length) : format('Total: %1$s', nodes.length);
    if (count.textContent !== text) count.textContent = text;
    var cards = filtered.map(function(node) {
     var active = node.id === data.active;
     var pinned = data.mode === 'manual' && node.id === data.manual;
     var names = aliases(node), health = nodeHealth(node);
-    var choose = button(pinned ? 'Закреплён' : 'Выбрать', 'manual:' + node.id,
+    var choose = button(pinned ? t('Pinned') : t('Select'), 'manual:' + node.id,
      function() { submit('manual', node.id); }, active ? 'primary' : '');
-    choose.setAttribute('aria-label', (pinned ? 'Закреплён: ' : 'Выбрать: ') + node.name);
+    choose.setAttribute('aria-label', format(pinned ? 'Pinned: %1$s' : 'Select: %1$s', node.name));
     return E('li', { 'class': 'vs-node' + (active ? ' vs-node--active' : '') }, [
      E('div', { 'class': 'vs-node-name' }, [
-      E('div', { 'class': 'vs-node-title' }, [E('strong', {}, node.name), active ? pill('Выбран', 'accent') : '']),
+      E('div', { 'class': 'vs-node-title' }, [E('strong', {}, node.name), active ? pill(t('Selected'), 'accent') : '']),
       E('p', { 'class': 'vs-protocol' }, protocol(node)),
       names.length > 1 ? E('details', {
        'class': 'vs-aliases', 'open': aliasState[node.id] ? true : null,
        'toggle': function(ev) { aliasState[node.id] = ev.currentTarget.open; }
       }, [
-       E('summary', { 'data-vs-focus': 'aliases:' + node.id }, 'В ' + names.length + ' профилях'),
+       E('summary', { 'data-vs-focus': 'aliases:' + node.id }, format('Profiles sharing this server: %1$s', names.length)),
        E('p', {}, names.join('; '))
       ]) : ''
      ]),
      E('div', { 'class': 'vs-node-health' }, [
       pill(health[0], health[1]),
       E('p', { 'class': 'vs-muted vs-checked' }, node.checked ?
-       [node.alive == null ? 'Последняя проверка: ' : 'Проверено: ',
+       parts(node.alive == null ? 'Last checked: %1$s' : 'Checked: %1$s',
         E('time', { 'datetime': new Date(node.checked * 1000).toISOString() },
-         new Date(node.checked * 1000).toLocaleTimeString())] : 'Ещё не проверяли')
+         new Date(node.checked * 1000).toLocaleTimeString(language))) : t('Not checked yet'))
      ]),
      choose
     ]);
    });
    rows.replaceChildren.apply(rows, cards);
    empty.hidden = !!cards.length;
-   var emptyText = data.error ? 'Список пока недоступен.' : query ?
-    'Ничего не найдено. Попробуйте другое название или протокол.' : 'Серверов пока нет. Проверьте подписку.';
+   var emptyText = data.error ? t('The server list is unavailable.') : query ?
+    t('No matches. Try another name or protocol.') : t('No servers yet. Check your subscription.');
    if (empty.textContent !== emptyText) empty.textContent = emptyText;
   }
 
@@ -309,21 +344,21 @@ return view.extend({
     return E('li', { 'class': 'vs-subscription' }, [
      E('div', { 'class': 'vs-subscription-name' }, [
       E('div', { 'class': 'vs-node-title' }, [
-       E('strong', {}, item.name), item.active ? pill('Активна', 'accent') : ''
+       E('strong', {}, item.name), item.active ? pill(t('Active'), 'accent') : ''
       ]),
       E('p', { 'class': 'vs-muted' }, item.host || '—')
      ]),
      E('div', { 'class': 'vs-actions' }, [
-      item.active ? '' : actionButton('Подключить', 'switch-subscription', item.id, 'primary'),
-      button('Изменить', 'edit:' + item.id, function() { editSubscription(item); }),
-      item.active ? '' : button('Удалить', 'remove:' + item.id, function() { removeSubscription(item); }, 'danger')
+      item.active ? '' : actionButton(t('Use subscription'), 'switch-subscription', item.id, 'primary'),
+      button(t('Edit'), 'edit:' + item.id, function() { editSubscription(item); }),
+      item.active ? '' : button(t('Delete'), 'remove:' + item.id, function() { removeSubscription(item); }, 'danger')
      ])
     ]);
    });
    subscriptions.replaceChildren(
-    cards.length ? E('ul', { 'class': 'vs-source-list' }, cards) : E('p', { 'class': 'vs-muted' }, 'Нет добавленных подписок.'),
-    button('Добавить подписку', 'add-subscription', function() { editSubscription(null); }, 'primary'),
-    E('p', { 'class': 'vs-muted vs-subscription-note' }, 'Активна одна подписка. Перед переключением новая подписка загружается и проверяется. При ошибке сохраняется прежнее подключение. Правила PBR и DNS не меняются.')
+    cards.length ? E('ul', { 'class': 'vs-source-list' }, cards) : E('p', { 'class': 'vs-muted' }, t('No subscriptions added yet.')),
+    button(t('Add subscription'), 'add-subscription', function() { editSubscription(null); }, 'primary'),
+    E('p', { 'class': 'vs-muted vs-subscription-note' }, t('Only one subscription can be active. A new subscription is downloaded and checked before switching. If the check fails, the current connection stays in place. Switching subscriptions does not change PBR or DNS rules.'))
    );
   }
 
@@ -336,20 +371,27 @@ return view.extend({
    paintRows();
    paintSubscriptions();
    var lines = [];
-   if (stale) lines.push(data.error ? 'Не удалось получить статус: ' + data.error :
-    'Связь с роутером потеряна. Показаны последние полученные данные.');
-   if (sending || data.busy) lines.push(actions[activeAction] || 'Выполняется операция. Страница обновится автоматически.');
-   if (data.update && data.update.ok === false && data.update.message) lines.push(data.update.message);
+   if (stale) {
+    if (typeof statusError === 'string' && statusError)
+     lines.push(format('Could not retrieve VPN status: %1$s', errorText.translate(statusError, t)));
+    else if (!Array.isArray(data.nodes))
+     lines.push(t('Could not retrieve VPN status.'));
+    if (Array.isArray(data.nodes)) lines.push(t('Lost contact with the router. Showing the last known status.'));
+   }
+   if (sending || data.busy) lines.push(actions[activeAction] || t('An operation is in progress. This page will update automatically.'));
+   var refreshMessage = data.update && data.update.ok === false && data.update.message;
+   if (refreshMessage || data.refresh_message)
+    lines.push(errorText.translate(refreshMessage || data.refresh_message, t));
    if (data.health === 'no_healthy' && data.mode !== 'manual')
-    lines.push('Свежих успешных замеров нет. Сохраняется последний выбранный сервер.');
+    lines.push(t('No server passed a recent check. Keeping the last selected server.'));
    var noticeText = lines.join(' ');
    if (notice.textContent !== noticeText) notice.textContent = noticeText;
    notice.hidden = !lines.length;
    meta.replaceChildren(
-    E('dt', {}, 'Источник'), E('dd', {}, data.subscription_host || 'не задан'),
-    E('dt', {}, 'Обновление подписки'), E('dd', {}, date(data.fetched_at)),
-    E('dt', {}, 'Проверка выбранного сервера'), E('dd', {}, date(data.last_probe)),
-    E('dt', {}, 'Последнее переключение'), E('dd', {}, date(data.last_switch))
+    E('dt', {}, t('Source')), E('dd', {}, data.subscription_host || t('Not set')),
+    E('dt', {}, t('Subscription last refreshed')), E('dd', {}, date(data.fetched_at)),
+    E('dt', {}, t('Selected server last checked')), E('dd', {}, date(data.last_probe)),
+    E('dt', {}, t('Last server switch')), E('dd', {}, date(data.last_switch))
    );
    if (!blocked() && focusReturn) {
     if (!focusKey && document.activeElement === document.body) focusKey = focusReturn;
@@ -365,26 +407,26 @@ return view.extend({
   root.appendChild(E('link', { 'rel': 'stylesheet', 'href': L.resource('view/vpn-selector/overview.css') }));
   // LuCI Bootstrap styles every <header> as the sticky router navigation.
   root.appendChild(E('div', { 'class': 'vs-header' }, [
-   E('h2', {}, 'VPN-селектор'),
-   E('p', { 'class': 'vs-muted' }, ['Выбор сервера для трафика по правилам ',
-    E('a', { 'href': L.url('admin/services/pbr') }, 'PBR → Policies'), '.'])
+   E('h2', {}, t('VPN Selector')),
+   E('p', { 'class': 'vs-muted' }, parts('Select a server for traffic matched by rules in %1$s.',
+    E('a', { 'href': L.url('admin/services/pbr') }, t('PBR → Policies'))))
   ]));
   root.appendChild(E('div', { 'class': 'vs-top' }, [hero, selected]));
   root.appendChild(notice);
   root.appendChild(E('section', { 'class': 'vs-panel', 'aria-labelledby': 'vs-subscriptions-title' }, [
-   E('h3', { 'id': 'vs-subscriptions-title' }, 'Подписки'), subscriptions
+   E('h3', { 'id': 'vs-subscriptions-title' }, t('Subscriptions')), subscriptions
   ]));
   root.appendChild(E('section', { 'class': 'vs-panel vs-server-panel', 'aria-labelledby': 'vs-servers-title' }, [
    E('div', { 'class': 'vs-panel-head vs-server-head' }, [
-    E('div', {}, [E('h3', { 'id': 'vs-servers-title' }, 'Серверы'), count]),
-    E('div', { 'class': 'vs-search' }, [E('label', { 'for': 'vs-search' }, 'Поиск серверов'), search])
+    E('div', {}, [E('h3', { 'id': 'vs-servers-title' }, t('Servers')), count]),
+    E('div', { 'class': 'vs-search' }, [E('label', { 'for': 'vs-search' }, t('Search servers')), search])
    ]), rows, empty
   ]));
   root.appendChild(E('details', { 'class': 'vs-panel vs-help' }, [
-   E('summary', {}, 'Как работает автовыбор'),
-   E('p', {}, 'Весь список проверяется примерно раз в 3 минуты, выбранный сервер — раз в 30 секунд. При двух неудачных проверках выбирается доступный запасной. Переход на более быстрый вариант требует двух замеров, выигрыша не менее 20% и 30 мс и паузы 3 минуты после прошлой смены.'),
-   E('p', {}, 'Пинг HTTPS — время запроса через VPN, а не ICMP-пинг и не скорость скачивания. Страна указана по названию из подписки. Автопереключение применяется к новым соединениям; уже открытые соединения остаются на прежнем сервере.'),
-   E('p', {}, 'Активная подписка обновляется примерно каждые 30 минут. При ошибке прежние серверы сохраняются, а повторная попытка выполняется через 15 минут.'),
+   E('summary', {}, t('How automatic selection works')),
+   E('p', {}, t('The full list is checked about every 3 minutes, and the selected server about every 30 seconds. After two failed checks, the router tries to switch to a reachable backup. Switching to a faster server requires two readings, an improvement of at least 20% and 30 ms, and a 3-minute wait after the last switch.')),
+   E('p', {}, t('HTTPS latency measures how long a request through the VPN takes. It is not ICMP ping or download speed. Country names come from your subscription. A server switch applies to new connections; existing connections may keep using the previous server.')),
+   E('p', {}, t('The active subscription refreshes about every 30 minutes. If a refresh fails, the previous servers stay in place and the router retries in 15 minutes.')),
    meta
   ]));
   paint();

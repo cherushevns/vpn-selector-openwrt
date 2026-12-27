@@ -48,38 +48,38 @@ restore_active() {
 }
 refresh() {
  if [ ! -f "$XRAY_CONFIG" ] && [ -x /tmp/xray-core/xray ]; then
-  update_fail 'Обнаружен прежний Xray. Остановите его и выполните миграцию перед обновлением подписки'; return 1
+  update_fail 'A legacy Xray instance was detected. Stop it and complete migration before refreshing the subscription.'; return 1
  fi
- manager prepare-fetch || { update_fail 'Не удалось подготовить запрос подписки'; return 1; }
+ manager prepare-fetch || { update_fail 'Could not prepare the subscription request.'; return 1; }
  if ! curl --fail --silent --show-error --location --max-redirs 3 \
   --proto '=https' --proto-redir '=https' --connect-timeout 10 --max-time 60 \
   --max-filesize 8388608 --config "$RUN/fetch.conf" -o "$RUN/body.json" 2>"$RUN/fetch-error.log"; then
-  update_fail 'Подписка недоступна. Предыдущие серверы сохранены'; return 1
+  update_fail 'The subscription is unavailable. The previous servers were kept.'; return 1
  fi
  if ! manager import "$RUN/body.json" "$RUN/candidate-catalog.json" >"$RUN/import.log" 2>&1; then
-  update_fail 'Подписка не содержит поддерживаемых серверов. Предыдущий список сохранён'; return 1
+  update_fail 'The subscription has no supported servers. The previous list was kept.'; return 1
  fi
  old_revision=$(jq -r '.revision // ""' "$BASE/catalog.json" 2>/dev/null)
  new_revision=$(jq -r '.revision' "$RUN/candidate-catalog.json")
  old_subscription=$(jq -r '.active_subscription // ""' "$BASE/settings.json")
  new_subscription=$(jq -r '.active_subscription // ""' "$RUN/candidate-settings.json")
  if [ "$old_revision" = "$new_revision" ] && [ "$old_subscription" = "$new_subscription" ]; then
-  manager sync-candidate || { update_fail 'Ошибка сохранения настроек'; return 1; }
+  manager sync-candidate || { update_fail 'Could not save the settings.'; return 1; }
   if ! { cp "$RUN/candidate-settings.json" "$BASE/settings.json.new" && mv "$BASE/settings.json.new" "$BASE/settings.json"; }; then
-   update_fail 'Ошибка сохранения настроек'; return 1
+   update_fail 'Could not save the settings.'; return 1
   fi
-  manager update-result ok 'Список серверов не изменился'
-  manager result ok 'Подписка актуальна'
+  manager update-result ok 'The server list has not changed.'
+  manager result ok 'The subscription is up to date.'
   cleanup_preview; return 0
  fi
  if ! manager build "$RUN/candidate-catalog.json" "$RUN/candidate-settings.json" "$RUN/preview.json" 1000 >"$RUN/build.log" 2>&1; then
-  update_fail 'Не удалось собрать конфигурацию. Возможно, закреплённый сервер удалён из подписки'; return 1
+  update_fail 'Could not build the configuration. The pinned server may have been removed from the subscription.'; return 1
  fi
  if ! "$LIB/xray-bootstrap" --prepare >"$RUN/core.log" 2>&1; then
-  update_fail 'Не удалось подготовить Xray. Предыдущая конфигурация сохранена'; return 1
+  update_fail 'Could not prepare Xray. The previous configuration was kept.'; return 1
  fi
  if ! GOMEMLIMIT=80MiB "$CORE" run -test -config "$RUN/preview.json" >"$RUN/validation.log" 2>&1; then
-  update_fail 'Xray не принял новые параметры. Предыдущие серверы сохранены'; return 1
+  update_fail 'Xray rejected the new settings. The previous servers were kept.'; return 1
  fi
  GOMEMLIMIT=80MiB GOGC=60 "$CORE" run -config "$RUN/preview.json" </dev/null >"$RUN/preview.log" 2>&1 &
  preview_pid=$!
@@ -90,18 +90,18 @@ refresh() {
   kill -0 "$preview_pid" 2>/dev/null || break
  done
  cleanup_preview
- if [ "$good" != 1 ]; then update_fail 'Новые серверы не прошли проверку HTTPS. Предыдущая конфигурация сохранена'; return 1; fi
+ if [ "$good" != 1 ]; then update_fail 'The new servers failed the HTTPS check. The previous configuration was kept.'; return 1; fi
  manager sync-candidate || return 1
  manager build "$RUN/candidate-catalog.json" "$RUN/candidate-settings.json" "$RUN/candidate-xray.json" 0 || return 1
  # Preserve an optional existing catalog/config; a fresh installation has neither.
  if ! backup_active; then
-  update_fail 'Недостаточно места для безопасного обновления'; return 1
+  update_fail 'There is not enough space to update safely.'; return 1
  fi
  if ! { cp "$RUN/candidate-catalog.json" "$BASE/catalog.json.new" && mv "$BASE/catalog.json.new" "$BASE/catalog.json" &&
   cp "$RUN/candidate-settings.json" "$BASE/settings.json.new" && mv "$BASE/settings.json.new" "$BASE/settings.json" &&
   cp "$RUN/candidate-xray.json" "$XRAY_CONFIG.new" && mv "$XRAY_CONFIG.new" "$XRAY_CONFIG"; }; then
-  if restore_active; then update_fail 'Ошибка сохранения. Восстановлена предыдущая конфигурация'
-  else update_fail 'Ошибка сохранения. Требуется восстановление конфигурации Xray'; fi
+  if restore_active; then update_fail 'Could not save the update. The previous configuration was restored.'
+  else update_fail 'Could not save the update. The Xray configuration needs to be restored.'; fi
   return 1
  fi
  # The three-file commit is complete. A failed runtime check rolls back both config and service.
@@ -115,14 +115,14 @@ refresh() {
  if [ "$running" != 1 ]; then
   if restore_active; then
    if [ -f "$XRAY_CONFIG" ]; then "$XRAY_SERVICE" restart; else "$XRAY_SERVICE" stop; fi
-   update_fail 'Новая конфигурация не запустилась. Выполнен откат'
-  else update_fail 'Новая конфигурация не запустилась. Требуется восстановление Xray'; fi
+   update_fail 'Xray did not start with the new configuration. The update was rolled back.'
+  else update_fail 'Xray did not start with the new configuration. Xray recovery is needed.'; fi
   return 1
  fi
  rm -f "$RUN/runtime.json"
  manager tick
- manager update-result ok 'Подписка обновлена'
- manager result ok 'Новые серверы проверены и применены'
+ manager update-result ok 'Subscription updated.'
+ manager result ok 'The new servers were verified and applied.'
 }
 
 if [ -f "$BASE/transaction" ]; then
@@ -135,9 +135,9 @@ while :; do
   action=$(jq -r '.action // ""' "$RUN/job.json" 2>/dev/null)
   if [ "$action" = refresh ] || [ "$action" = switch-subscription ]; then refresh || true
   elif [ "$action" = vpn_enable ] || [ "$action" = vpn_disable ]; then
-   manager vpn-job >"$RUN/job.log" 2>&1 || manager result error 'Не удалось подтвердить переключение VPN. Проверьте PBR'
-  elif manager job >"$RUN/job.log" 2>&1; then manager result ok 'Изменения применены'
-  else manager result error 'Операция не выполнена. Проверьте доступность Xray'; fi
+   manager vpn-job >"$RUN/job.log" 2>&1 || manager result error 'Could not verify the VPN switch. Check PBR.'
+  elif manager job >"$RUN/job.log" 2>&1; then manager result ok 'Changes applied.'
+  else manager result error 'The operation failed. Check whether Xray is running.'; fi
   rm -f "$RUN/job.json"
  fi
  now=$(date +%s)

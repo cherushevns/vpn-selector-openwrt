@@ -1,8 +1,9 @@
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=luci-app-vpn-selector
-PKG_VERSION:=1.0.3
+PKG_VERSION:=1.0.4
 PKG_RELEASE:=1
+PKG_BUILD_DEPENDS:=luci-base/host
 PKG_BUILD_DIR:=$(BUILD_DIR)/$(PKG_NAME)-$(PKG_VERSION)
 
 include $(INCLUDE_DIR)/package.mk
@@ -24,7 +25,11 @@ define Build/Prepare
 	mkdir -p $(PKG_BUILD_DIR)
 endef
 
+# Compile native LuCI catalogs on the SDK host, never on the router.
 define Build/Compile
+	$(foreach catalog,ui errors menu, \
+		po2lmo ./po/$(catalog).ru.po "$(PKG_BUILD_DIR)/vpn-selector-$(catalog).ru.lmo" && \
+		test -s "$(PKG_BUILD_DIR)/vpn-selector-$(catalog).ru.lmo" &&) :
 endef
 
 # Secrets are created at runtime, never part of the APK. These generated paths
@@ -57,6 +62,10 @@ define Package/luci-app-vpn-selector/install
 	$(INSTALL_DATA) ./files/usr/share/rpcd/acl.d/luci-app-vpn-selector.json $(1)/usr/share/rpcd/acl.d/
 	$(INSTALL_DATA) ./files/www/luci-static/resources/view/vpn-selector/overview.js $(1)/www/luci-static/resources/view/vpn-selector/
 	$(INSTALL_DATA) ./files/www/luci-static/resources/view/vpn-selector/overview.css $(1)/www/luci-static/resources/view/vpn-selector/
+	$(INSTALL_DATA) ./files/www/luci-static/resources/view/vpn-selector/error-text.js $(1)/www/luci-static/resources/view/vpn-selector/
+	$(INSTALL_DIR) $(1)/usr/lib/lua/luci/i18n
+	$(foreach catalog,ui errors menu, \
+		$(INSTALL_DATA) $(PKG_BUILD_DIR)/vpn-selector-$(catalog).ru.lmo $(1)/usr/lib/lua/luci/i18n/;)
 endef
 
 define Package/luci-app-vpn-selector/preinst

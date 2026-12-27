@@ -8,9 +8,9 @@ const MARKER = 'vpn_selector_restore';
 function unknown(message) {
  return {vpn_enabled:null,vpn_available:false,vpn_message:message};
 }
-const CONFLICT='Настройки PBR изменились. Примените или отмените правки PBR, затем повторите.';
-const RECOVERY='Состояние PBR не подтверждено после переключения. Проверьте конфигурацию и журнал PBR в LuCI.';
-const NOT_RUNNING='Не удалось подтвердить работу правил PBR. Проверьте состояние службы PBR.';
+const CONFLICT='PBR settings changed. Apply or discard your PBR changes, then try again.';
+const RECOVERY='Could not verify PBR after switching. Check the PBR configuration and logs in LuCI.';
+const NOT_RUNNING='Could not verify that PBR rules are active. Check the PBR service status.';
 function run_json(command) {
  let f=fs.popen(command+' 2>/dev/null','r');
  if (!f) return null;
@@ -42,31 +42,31 @@ function enabled(value) {
 function policy_plan(c, iface) {
  let plan={active:[],paused:[],matched:0,error:null};
  if (!c.load('pbr') || enabled(c.get('pbr','config','enabled') ?? '0')!==true) {
-  plan.error='Служба PBR не настроена или отключена.'; return plan;
+  plan.error='PBR is not configured or is disabled.'; return plan;
  }
  c.foreach('pbr','policy',function(s) {
   let record=s[MARKER];
   if (record!=null && (s.interface!==iface || s.enabled!=='0'
     || type(record)!='string' || (record!=='unset' && enabled(record)!==true))) {
-   plan.error='Приостановленные правила изменены вручную. Проверьте настройки PBR.';
+   plan.error='Paused rules were changed manually. Check your PBR settings.';
    return;
   }
   if (s.interface!==iface) return;
   plan.matched++;
   let on=enabled(s.enabled), name=s['.name'];
   if (on==null || !match(name || '',/^[A-Za-z0-9_]+$/)) {
-   plan.error='Неподдерживаемое правило PBR. Проверьте настройки PBR.';
+   plan.error='Unsupported PBR rule. Check your PBR settings.';
    return;
   }
   if (record!=null) push(plan.paused,{name,record});
   else if (on) push(plan.active,{name,record:s.enabled ?? 'unset'});
  });
  if (plan.error) return plan;
- if (!plan.matched) plan.error='В PBR нет правил маршрутизации для выбранного VPN.';
+ if (!plan.matched) plan.error='PBR has no routing rules for the selected VPN.';
  else if (!length(plan.active) && !length(plan.paused))
-  plan.error='Все правила VPN отключены вручную в PBR. Включите нужные правила в PBR.';
+  plan.error='All VPN rules were disabled manually. Enable the rules you want to use in PBR.';
  else if (length(plan.active) && length(plan.paused))
-  plan.error='Настройки правил VPN изменились во время паузы. Проверьте настройки PBR.';
+  plan.error='VPN rules changed while paused. Check your PBR settings.';
  return plan;
 }
 function runtime_matches(iface, on) {
@@ -94,9 +94,9 @@ function runtime_matches(iface, on) {
  return chain_present && routed===on;
 }
 function inspect(c,iface) {
- if (!iface) return {error:'Некорректное имя VPN-интерфейса в настройках.'};
+ if (!iface) return {error:'The VPN interface name in the settings is invalid.'};
  if (c.get('network',iface)!=='interface')
-  return {error:'Интерфейс VPN не настроен в OpenWrt.'};
+  return {error:'The VPN interface is not configured in OpenWrt.'};
  return policy_plan(c,iface);
 }
 function service_present() {
@@ -105,7 +105,7 @@ function service_present() {
 function same(path, original) { return fs.lstat(path)?.type==='file' && fs.readfile(path)===original; }
 export function vpn_status(settings) {
  try {
-  if (!service_present()) return unknown('Переключатель не настроен: требуется работающий PBR.');
+  if (!service_present()) return unknown('The VPN switch is not configured. PBR must be running.');
   if (fs.lstat(JOURNAL)) return unknown(RECOVERY);
   if (pending_edits()) return unknown(CONFLICT);
   let original=fs.readfile(PBR), network=fs.readfile(CONF+'/network');
@@ -115,7 +115,7 @@ export function vpn_status(settings) {
   if (!runtime_matches(iface,on)) return unknown(NOT_RUNNING);
   if (fs.lstat(JOURNAL) || pending_edits() || !same(PBR,original) || !same(CONF+'/network',network)) return unknown(CONFLICT);
   return {vpn_enabled:on,vpn_available:true,
-   vpn_message:on ? 'Правила маршрутизации через VPN включены.' : 'Правила маршрутизации через VPN приостановлены.'};
+   vpn_message:on ? 'VPN routing rules are active.' : 'VPN routing rules are paused.'};
  } catch(e) { return unknown(NOT_RUNNING); }
 }
 
@@ -133,14 +133,14 @@ export function vpn_set(settings, enable) {
  if (!result.vpn_available) return {ok:false,message:result.vpn_message};
  if (result.vpn_enabled===enable) return {ok:true,message:result.vpn_message};
  let iface=target(settings), dir=fs.mkdtemp(CONF+'/.vpn-selector-stage-XXXXXX');
- if (!dir) return {ok:false,message:'Не удалось подготовить безопасное изменение PBR.'};
+ if (!dir) return {ok:false,message:'Could not prepare the PBR change safely.'};
  let journal=false, published=false, candidate=null, original=null, network=null;
  function stage() {
   original=fs.readfile(PBR);network=fs.readfile(CONF+'/network');
   if (!original || !network || !fs.mkdir(dir+'/delta',0700)
    || !fs.writefile(dir+'/pbr',original) || !fs.writefile(dir+'/network',network)
    || !fs.writefile(dir+'/previous',original))
-   return {ok:false,message:'Не удалось сохранить копию правил PBR.'};
+   return {ok:false,message:'Could not back up the PBR rules.'};
   let c=cursor(dir,dir+'/delta',''), p=inspect(c,iface);
   if (p.error) return {ok:false,message:p.error};
   if ((length(p.active)>0)!==result.vpn_enabled) return {ok:false,message:CONFLICT};
@@ -148,35 +148,35 @@ export function vpn_set(settings, enable) {
    let id=rule.name;
    if (enable) {
     if (!(rule.record==='unset' ? c.delete('pbr',id,'enabled') : c.set('pbr',id,'enabled',rule.record))
-     || !c.delete('pbr',id,MARKER)) return {ok:false,message:'Не удалось восстановить правила PBR.'};
+     || !c.delete('pbr',id,MARKER)) return {ok:false,message:'Could not restore the PBR rules.'};
    } else if (!c.set('pbr',id,MARKER,rule.record) || !c.set('pbr',id,'enabled','0'))
-    return {ok:false,message:'Не удалось приостановить правила PBR.'};
+    return {ok:false,message:'Could not pause the PBR rules.'};
   }
-  if (!c.commit('pbr')) return {ok:false,message:'Не удалось сохранить правила PBR.'};
+  if (!c.commit('pbr')) return {ok:false,message:'Could not save the PBR rules.'};
   let staged=cursor(dir,dir+'/delta',''), final=inspect(staged,iface);
   if (final.error || (length(final.active)>0)!==enable)
-   return {ok:false,message:'Проверка новых правил PBR не пройдена.'};
+   return {ok:false,message:'The new PBR rules failed validation.'};
   candidate=fs.readfile(dir+'/pbr');
   let publish=dir+'/publish';
   if (!candidate || !fs.writefile(dir+'/candidate',candidate) || !fs.writefile(publish,candidate)
-   || !fs.chmod(publish,0600)) return {ok:false,message:'Не удалось подготовить публикацию правил PBR.'};
+   || !fs.chmod(publish,0600)) return {ok:false,message:'Could not prepare the PBR rules for applying.'};
   if (pending_edits() || !same(PBR,original) || !same(CONF+'/network',network) || fs.lstat(JOURNAL))
    return {ok:false,message:CONFLICT};
-  if (!fs.rename(dir,JOURNAL)) return {ok:false,message:'Не удалось создать журнал изменения PBR.'};
+  if (!fs.rename(dir,JOURNAL)) return {ok:false,message:'Could not create the PBR recovery journal.'};
   dir=JOURNAL;journal=true;
   if (pending_edits() || !same(PBR,original) || !same(CONF+'/network',network))
    return {ok:false,message:CONFLICT};
-  if (!fs.rename(dir+'/publish',PBR)) return {ok:false,message:'Не удалось применить правила PBR.'};
+  if (!fs.rename(dir+'/publish',PBR)) return {ok:false,message:'Could not apply the PBR rules.'};
   published=true;
   if (same(PBR,candidate) && same(CONF+'/network',network) && !pending_edits()
    && apply(iface,enable) && same(PBR,candidate) && same(CONF+'/network',network) && !pending_edits()) {
    published=false;
-   return {ok:true,message:enable ? 'Правила VPN включены.' : 'Правила VPN приостановлены.'};
+   return {ok:true,message:enable ? 'VPN rules enabled.' : 'VPN rules paused.'};
   }
  }
  let outcome;
  try { outcome=stage(); }
- catch (e) { outcome={ok:false,message:'Не удалось безопасно изменить правила PBR.'}; }
+ catch (e) { outcome={ok:false,message:'Could not safely change the PBR rules.'}; }
  if (!published) {
   if (!cleanup(dir) && journal) return {ok:false,message:RECOVERY};
   return outcome;
@@ -190,7 +190,7 @@ export function vpn_set(settings, enable) {
    && fs.rename(dir+'/previous-publish',PBR) && apply(iface,!enable)
    && same(PBR,original) && same(CONF+'/network',network) && !pending_edits()) {
    if (!cleanup(dir)) return {ok:false,message:RECOVERY};
-   return {ok:false,message:'PBR не применил изменение. Предыдущие правила восстановлены.'};
+   return {ok:false,message:'PBR did not apply the change. The previous rules were restored.'};
   }
  } catch (e) {}
  return {ok:false,message:RECOVERY};

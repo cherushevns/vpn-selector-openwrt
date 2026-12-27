@@ -1,0 +1,420 @@
+# Russian translations of the VPN Selector view.
+msgid ""
+msgstr ""
+"Project-Id-Version: VPN Selector\n"
+"PO-Revision-Date: 2026-12-27 00:00+0000\n"
+"Last-Translator: VPN Selector contributors\n"
+"Language-Team: Russian\n"
+"Language: ru\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
+
+#, javascript-format
+msgctxt "vpn-selector-ui"
+msgid "%1$s ms"
+msgstr "%1$s мс"
+
+msgctxt "vpn-selector-ui"
+msgid "Active"
+msgstr "Активна"
+
+msgctxt "vpn-selector-ui"
+msgid "Add subscription"
+msgstr "Добавить подписку"
+
+msgctxt "vpn-selector-ui"
+msgid "Adding the subscription…"
+msgstr "Добавляем подписку…"
+
+msgctxt "vpn-selector-ui"
+msgid "An operation is in progress. This page will update automatically."
+msgstr "Выполняется операция. Страница обновится автоматически."
+
+msgctxt "vpn-selector-ui"
+msgid "Auto-select"
+msgstr "Автовыбор"
+
+msgctxt "vpn-selector-ui"
+msgid "Cancel"
+msgstr "Отмена"
+
+msgctxt "vpn-selector-ui"
+msgid "Check selected server"
+msgstr "Проверить выбранный"
+
+msgctxt "vpn-selector-ui"
+msgid "Check status unknown"
+msgstr "Статус проверки неизвестен"
+
+#, javascript-format
+msgctxt "vpn-selector-ui"
+msgid "Checked: %1$s"
+msgstr "Проверено: %1$s"
+
+msgctxt "vpn-selector-ui"
+msgid "Checking HTTPS…"
+msgstr "Проверяем HTTPS…"
+
+msgctxt "vpn-selector-ui"
+msgid "Checking the new subscription…"
+msgstr "Проверяем новую подписку…"
+
+msgctxt "vpn-selector-ui"
+msgid "Checking the selected server…"
+msgstr "Проверяем выбранный сервер…"
+
+msgctxt "vpn-selector-ui"
+msgid "Could not confirm the VPN status."
+msgstr "Не удалось подтвердить состояние VPN."
+
+msgctxt "vpn-selector-ui"
+msgid "Could not retrieve VPN status."
+msgstr "Не удалось получить статус VPN."
+
+#, javascript-format
+msgctxt "vpn-selector-ui"
+msgid "Could not retrieve VPN status: %1$s"
+msgstr "Не удалось получить статус VPN: %1$s"
+
+msgctxt "vpn-selector-ui"
+msgid "Could not send the request to the router."
+msgstr "Не удалось отправить запрос роутеру."
+
+msgctxt "vpn-selector-ui"
+msgid "Country, server, or protocol"
+msgstr "Страна, сервер или протокол"
+
+msgctxt "vpn-selector-ui"
+msgid "Delete"
+msgstr "Удалить"
+
+msgctxt "vpn-selector-ui"
+msgid "Delete subscription?"
+msgstr "Удалить подписку?"
+
+#, javascript-format
+msgctxt "vpn-selector-ui"
+msgid "Delete “%1$s” from the router? The active connection will stay in place."
+msgstr "Удалить «%1$s» из роутера? Активное подключение сохранится."
+
+msgctxt "vpn-selector-ui"
+msgid "Deleting the subscription…"
+msgstr "Удаляем подписку…"
+
+msgctxt "vpn-selector-ui"
+msgid "Dismiss"
+msgstr "Закрыть"
+
+msgctxt "vpn-selector-ui"
+msgid "Edit"
+msgstr "Изменить"
+
+msgctxt "vpn-selector-ui"
+msgid "Edit subscription"
+msgstr "Изменить подписку"
+
+#, javascript-format
+msgctxt "vpn-selector-ui"
+msgid "Found: %1$s of %2$s"
+msgstr "Найдено: %1$s из %2$s"
+
+msgctxt "vpn-selector-ui"
+msgid "HTTPS check failed"
+msgstr "HTTPS не отвечает"
+
+msgctxt "vpn-selector-ui"
+msgid "HTTPS check passed"
+msgstr "HTTPS работает"
+
+msgctxt "vpn-selector-ui"
+msgid "HTTPS latency measures how long a request through the VPN takes. It is not ICMP ping or download speed. Country names come from your subscription. A server switch applies to new connections; existing connections may keep using the previous server."
+msgstr "Задержка HTTPS измеряет время запроса через VPN, а не ICMP-пинг или скорость скачивания. Страны указаны по названиям из подписки. Переключение применяется к новым соединениям, а уже открытые могут продолжить работать через прежний сервер."
+
+msgctxt "vpn-selector-ui"
+msgid "How automatic selection works"
+msgstr "Как работает автовыбор"
+
+#, javascript-format
+msgctxt "vpn-selector-ui"
+msgid "Last checked: %1$s"
+msgstr "Последняя проверка: %1$s"
+
+msgctxt "vpn-selector-ui"
+msgid "Last server switch"
+msgstr "Последнее переключение"
+
+msgctxt "vpn-selector-ui"
+msgid "Leave blank to keep the current link"
+msgstr "Пусто — сохранить прежнюю"
+
+msgctxt "vpn-selector-ui"
+msgid "Lost contact with the router. Showing the last known status."
+msgstr "Связь с роутером потеряна. Показаны последние полученные данные."
+
+msgctxt "vpn-selector-ui"
+msgid "Manual selection"
+msgstr "Ручной выбор"
+
+msgctxt "vpn-selector-ui"
+msgid "No matches. Try another name or protocol."
+msgstr "Ничего не найдено. Попробуйте другое название или протокол."
+
+msgctxt "vpn-selector-ui"
+msgid "No recent check"
+msgstr "Нет свежего замера"
+
+msgctxt "vpn-selector-ui"
+msgid "No response"
+msgstr "Нет ответа"
+
+msgctxt "vpn-selector-ui"
+msgid "No server passed a recent check. Keeping the last selected server."
+msgstr "Свежих успешных замеров нет. Сохраняется последний выбранный сервер."
+
+msgctxt "vpn-selector-ui"
+msgid "No server selected yet"
+msgstr "Сервер ещё не выбран"
+
+msgctxt "vpn-selector-ui"
+msgid "No servers yet. Check your subscription."
+msgstr "Серверов пока нет. Проверьте подписку."
+
+msgctxt "vpn-selector-ui"
+msgid "No subscriptions added yet."
+msgstr "Нет добавленных подписок."
+
+msgctxt "vpn-selector-ui"
+msgid "Not checked yet"
+msgstr "Ещё не проверяли"
+
+msgctxt "vpn-selector-ui"
+msgid "Not set"
+msgstr "не задан"
+
+msgctxt "vpn-selector-ui"
+msgid "Not yet"
+msgstr "ещё не выполнялось"
+
+msgctxt "vpn-selector-ui"
+msgid "Only one subscription can be active. A new subscription is downloaded and checked before switching. If the check fails, the current connection stays in place. Switching subscriptions does not change PBR or DNS rules."
+msgstr "Активна одна подписка. Перед переключением новая подписка загружается и проверяется. При ошибке сохраняется прежнее подключение. Правила PBR и DNS не меняются."
+
+msgctxt "vpn-selector-ui"
+msgid "Only traffic matched by VPN rules in PBR is routed through the VPN."
+msgstr "Через VPN идут только соединения, для которых настроены правила PBR."
+
+msgctxt "vpn-selector-ui"
+msgid "PBR → Policies"
+msgstr "PBR → Правила"
+
+msgctxt "vpn-selector-ui"
+msgid "Pinned"
+msgstr "Закреплён"
+
+#, javascript-format
+msgctxt "vpn-selector-ui"
+msgid "Pinned: %1$s"
+msgstr "Закреплён: %1$s"
+
+#, javascript-format
+msgctxt "vpn-selector-ui"
+msgid "Profiles sharing this server: %1$s"
+msgstr "Профилей с этим сервером: %1$s"
+
+msgctxt "vpn-selector-ui"
+msgid "Reachable"
+msgstr "Доступен"
+
+#, javascript-format
+msgctxt "vpn-selector-ui"
+msgid "Reachable: %1$s of %2$s · Subscription profiles: %3$s"
+msgstr "Доступны %1$s из %2$s · Профилей в подписке: %3$s"
+
+msgctxt "vpn-selector-ui"
+msgid "Read-only"
+msgstr "Только просмотр"
+
+msgctxt "vpn-selector-ui"
+msgid "Refresh subscription"
+msgstr "Обновить подписку"
+
+msgctxt "vpn-selector-ui"
+msgid "Refreshing the subscription…"
+msgstr "Обновляем подписку…"
+
+msgctxt "vpn-selector-ui"
+msgid "Save"
+msgstr "Сохранить"
+
+msgctxt "vpn-selector-ui"
+msgid "Saving the subscription…"
+msgstr "Сохраняем подписку…"
+
+msgctxt "vpn-selector-ui"
+msgid "Search servers"
+msgstr "Поиск серверов"
+
+msgctxt "vpn-selector-ui"
+msgid "Select"
+msgstr "Выбрать"
+
+#, javascript-format
+msgctxt "vpn-selector-ui"
+msgid "Select a server for traffic matched by rules in %1$s."
+msgstr "Выбор сервера для трафика по правилам %1$s."
+
+msgctxt "vpn-selector-ui"
+msgid "Select automatically"
+msgstr "Автоматический выбор"
+
+#, javascript-format
+msgctxt "vpn-selector-ui"
+msgid "Select: %1$s"
+msgstr "Выбрать: %1$s"
+
+msgctxt "vpn-selector-ui"
+msgid "Selected"
+msgstr "Выбран"
+
+msgctxt "vpn-selector-ui"
+msgid "Selected server"
+msgstr "Выбранный сервер"
+
+msgctxt "vpn-selector-ui"
+msgid "Selected server last checked"
+msgstr "Проверка выбранного сервера"
+
+msgctxt "vpn-selector-ui"
+msgid "Selecting a server…"
+msgstr "Подбираем сервер…"
+
+msgctxt "vpn-selector-ui"
+msgid "Send the router ID to the provider (required for KavkazVPN)"
+msgstr "Передавать провайдеру идентификатор роутера (нужно для KavkazVPN)"
+
+msgctxt "vpn-selector-ui"
+msgid "Servers"
+msgstr "Серверы"
+
+msgctxt "vpn-selector-ui"
+msgid "Servers appear after the subscription loads."
+msgstr "Серверы появятся после загрузки подписки."
+
+msgctxt "vpn-selector-ui"
+msgid "Source"
+msgstr "Источник"
+
+msgctxt "vpn-selector-ui"
+msgid "Status unknown"
+msgstr "Статус неизвестен"
+
+msgctxt "vpn-selector-ui"
+msgid "Subscription HTTPS link"
+msgstr "HTTPS-ссылка подписки"
+
+msgctxt "vpn-selector-ui"
+msgid "Subscription last refreshed"
+msgstr "Обновление подписки"
+
+msgctxt "vpn-selector-ui"
+msgid "Subscription name"
+msgstr "Название подписки"
+
+msgctxt "vpn-selector-ui"
+msgid "Subscriptions"
+msgstr "Подписки"
+
+msgctxt "vpn-selector-ui"
+msgid "Switching servers…"
+msgstr "Переключаем сервер…"
+
+msgctxt "vpn-selector-ui"
+msgid "The active subscription refreshes about every 30 minutes. If a refresh fails, the previous servers stay in place and the router retries in 15 minutes."
+msgstr "Активная подписка обновляется примерно каждые 30 минут. При ошибке прежние серверы сохраняются, а повторная попытка выполняется через 15 минут."
+
+msgctxt "vpn-selector-ui"
+msgid "The full list is checked about every 3 minutes, and the selected server about every 30 seconds. After two failed checks, the router tries to switch to a reachable backup. Switching to a faster server requires two readings, an improvement of at least 20% and 30 ms, and a 3-minute wait after the last switch."
+msgstr "Весь список проверяется примерно раз в 3 минуты, выбранный сервер — раз в 30 секунд. При двух неудачных проверках выбирается доступный запасной. Переход на более быстрый вариант требует двух замеров, выигрыша не менее 20% и 30 мс и паузы 3 минуты после прошлой смены."
+
+msgctxt "vpn-selector-ui"
+msgid "The router did not accept the request."
+msgstr "Роутер не принял запрос."
+
+msgctxt "vpn-selector-ui"
+msgid "The router has not reported the VPN switch status yet."
+msgstr "Роутер пока не сообщил состояние переключателя."
+
+msgctxt "vpn-selector-ui"
+msgid "The server list is unavailable."
+msgstr "Список пока недоступен."
+
+msgctxt "vpn-selector-ui"
+msgid "This may use a device slot with your provider. The link is stored only on the router. Saving does not switch your VPN connection."
+msgstr "Это может занять слот устройства у провайдера. Ссылка хранится только на роутере. Сохранение не переключает VPN."
+
+msgctxt "vpn-selector-ui"
+msgid "This server is pinned. Turn on automatic selection to let the router choose again."
+msgstr "Сервер закреплён. Чтобы снова подбирать сервер автоматически, включите автовыбор."
+
+#, javascript-format
+msgctxt "vpn-selector-ui"
+msgid "Total: %1$s"
+msgstr "Всего: %1$s"
+
+msgctxt "vpn-selector-ui"
+msgid "Turn VPN off"
+msgstr "Выключить VPN"
+
+msgctxt "vpn-selector-ui"
+msgid "Turn VPN on"
+msgstr "Включить VPN"
+
+msgctxt "vpn-selector-ui"
+msgid "Turning VPN off…"
+msgstr "Выключаем VPN…"
+
+msgctxt "vpn-selector-ui"
+msgid "Turning VPN on…"
+msgstr "Включаем VPN…"
+
+msgctxt "vpn-selector-ui"
+msgid "Use subscription"
+msgstr "Подключить"
+
+msgctxt "vpn-selector-ui"
+msgid "VPN Selector"
+msgstr "VPN-селектор"
+
+msgctxt "vpn-selector-ui"
+msgid "VPN controls unavailable"
+msgstr "Управление недоступно"
+
+msgctxt "vpn-selector-ui"
+msgid "VPN is off"
+msgstr "VPN выключен"
+
+msgctxt "vpn-selector-ui"
+msgid "VPN is on"
+msgstr "VPN включён"
+
+msgctxt "vpn-selector-ui"
+msgid "VPN rules are paused. New connections normally use the default WAN route unless another rule applies. Server checks and selection are still available."
+msgstr "Правила VPN на паузе. Если другие правила не применяются, новые соединения идут по обычному маршруту, как правило через WAN. Проверки и выбор сервера остаются доступны."
+
+msgctxt "vpn-selector-ui"
+msgid "VPN switch unavailable"
+msgstr "Переключатель недоступен"
+
+msgctxt "vpn-selector-ui"
+msgid "Waiting for an HTTPS check"
+msgstr "Ожидает проверки HTTPS"
+
+msgctxt "vpn-selector-ui"
+msgid "Waiting for the router to confirm"
+msgstr "Ждём подтверждения роутера"
+
+msgctxt "vpn-selector-ui"
+msgid "You can rename the active subscription. To change its link, switch to another subscription first."
+msgstr "У активной подписки можно менять название. Для изменения ссылки сначала подключите другую подписку."

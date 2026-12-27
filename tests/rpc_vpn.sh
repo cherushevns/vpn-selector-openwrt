@@ -40,14 +40,17 @@ esac
 SH
 chmod +x /fixture-bin/curl
 assert "$("$RPC" list)" 'has("status") and has("action")'
-assert "$(status)" '.vpn_enabled == null and (.vpn_available | not) and (.subscriptions == []) and (.nodes == [])'
-assert "$(action '{"action":"vpn_enable"}')" 'has("error")'
-assert "$(action '{"action":"vpn_disable","url":"https://malformed.example/"}')" 'has("error")'
-assert "$(action '{"action":["vpn_disable"]}')" 'has("error")'
+assert "$(status)" '.vpn_enabled == null and (.vpn_available | not) and (.subscriptions == []) and (.nodes == []) and .vpn_message == "The VPN switch is not configured. PBR must be running."'
+assert "$(action '{"action":"vpn_enable"}')" '.error == "The VPN switch is not configured. PBR must be running."'
+assert "$(action '{"action":"vpn_disable","url":"https://malformed.example/"}')" '.error == "Invalid VPN switch parameters."'
+assert "$(action '{"action":["vpn_disable"]}')" '.error == "Invalid request."'
 sh /usr/libexec/vpn-selector/worker > "$RUN/fixture-worker.log" 2>&1 &
 pid=$!
 sleep 1
 [ ! -e /tmp/fixture-fetch ]
+assert "$(action '{"action":"add-subscription","name":"","url":"https://unit-test.invalid/SECRET"}')" '.error == "Enter a name of up to 80 characters."'
+assert "$(action '{"action":"add-subscription","name":"Fixture","url":"http://unit-test.invalid/SECRET"}')" '.error == "Enter a valid HTTPS URL."'
+assert "$(action '{')" '.error == "Could not complete the operation. Check the VPN status."'
 assert "$(action '{"action":"add-subscription","name":"Fixture","url":"https://unit-test.invalid/SECRET","device":"no"}')" '.ok == true'
 state=$(await_job)
 assert "$state" '(.subscriptions | length) == 1 and .subscriptions[0].active and .subscriptions[0].host == "unit-test.invalid"'

@@ -4,6 +4,10 @@ VPN Selector is a LuCI app that imports Xray JSON subscriptions over HTTPS, moni
 
 The published APK targets **OpenWrt 25.12.7 / mediatek/filogic / aarch64_cortex-a53**. Check your firmware and architecture with `ubus call system board` and `apk --print-arch`. Other targets require a separate build and validation. OpenWrt 24.10, which uses `opkg`, is not supported.
 
+## Interface language
+
+Starting with 1.0.4, VPN Selector follows LuCI’s effective language. Select Russian under **System → System → Language and Style** for the Russian interface, including status and error messages. If LuCI does not offer Russian, install its Russian language pack (`luci-i18n-base-ru`) from the repositories for your firmware. The selector uses English for all other LuCI languages. Reload the page after changing the language.
+
 ## Supported subscription formats
 
 Enter an **HTTPS subscription URL that returns native Xray JSON**. The response can be a single profile with an `outbounds` array or a JSON array of profiles, each with its own `outbounds` array. The selector imports proxy connection settings, not the provider's DNS, routing rules, or listeners. Responses are limited to 8 MiB, 256 profiles, and 192 unique usable servers.
@@ -20,11 +24,11 @@ The protocol and transport lists are not a guarantee that every combination work
 
 ## Install on a fresh router
 
-1. Download `luci-app-vpn-selector-1.0.3-r1.apk`, `vpn-selector-signing.pem`, and `SHA256SUMS` from [GitHub Releases](https://github.com/cherushevns/vpn-selector-openwrt/releases). Verify the SHA-256 fingerprint of the PEM file against a trusted source, such as a previously saved publisher fingerprint. A checksum downloaded alongside the key does not establish trust in it. This is the project's key, not an OpenWrt key.
+1. Download `luci-app-vpn-selector-1.0.4-r1.apk`, `vpn-selector-signing.pem`, and `SHA256SUMS` from [GitHub Releases](https://github.com/cherushevns/vpn-selector-openwrt/releases). Verify the SHA-256 fingerprint of the PEM file against a trusted source, such as a previously saved publisher fingerprint. A checksum downloaded alongside the key does not establish trust in it. This is the project's key, not an OpenWrt key.
 2. Copy the three files to the router's `/tmp`. Replace the username and address below as needed:
 
    ```sh
-   scp -O luci-app-vpn-selector-1.0.3-r1.apk vpn-selector-signing.pem SHA256SUMS root@ROUTER:/tmp/
+   scp -O luci-app-vpn-selector-1.0.4-r1.apk vpn-selector-signing.pem SHA256SUMS root@ROUTER:/tmp/
    ```
 
 3. In an SSH session on the router:
@@ -34,9 +38,9 @@ The protocol and transport lists are not a guarantee that every combination work
    sha256sum -c SHA256SUMS &&
      cp vpn-selector-signing.pem /etc/apk/keys/vpn-selector-signing.pem &&
      chmod 644 /etc/apk/keys/vpn-selector-signing.pem &&
-     apk verify ./luci-app-vpn-selector-1.0.3-r1.apk &&
+     apk verify ./luci-app-vpn-selector-1.0.4-r1.apk &&
      apk update &&
-     apk add ./luci-app-vpn-selector-1.0.3-r1.apk
+     apk add ./luci-app-vpn-selector-1.0.4-r1.apk
    ```
 
 4. Enable and start the services on the router:
@@ -45,7 +49,7 @@ The protocol and transport lists are not a guarantee that every combination work
    /etc/init.d/vpn-selector-xray enable && /etc/init.d/vpn-selector-manager enable && /etc/init.d/vpn-selector-manager start
    ```
 
-   Open **LuCI → Services → VPN Servers** and add your subscription URL. The first successful import starts a local SOCKS5 proxy on `127.0.0.1:20172`. The external Xray binary is not downloaded until a subscription is configured. If the LuCI menu does not appear, refresh the page or sign in again.
+   Open **LuCI → Services → VPN Servers** (named **VPN-селектор** in Russian) and add your subscription URL. The first successful import starts a local SOCKS5 proxy on `127.0.0.1:20172`. The external Xray binary is not downloaded until a subscription is configured. If the LuCI menu does not appear, refresh the page or sign in again.
 
 Local ports `20172` (SOCKS), `20185` (API), `20186` (metrics), and the preflight ports `21172`, `21185`, and `21186` must be free. Do not expose them to the LAN or WAN.
 
@@ -89,7 +93,7 @@ The APK provides a SOCKS5 proxy. It does not redirect client traffic on its own.
 
 ## Build from source
 
-Use the official [OpenWrt 25.12.7 SDK for mediatek/filogic](https://downloads.openwrt.org/releases/25.12.7/targets/mediatek/filogic/) on Linux/x86_64, or a separate personal Docker Engine. On an ARM Mac, the image runs as `linux/amd64` with emulation enabled. Do not use a work Docker context.
+Use the official [OpenWrt 25.12.7 SDK for mediatek/filogic](https://downloads.openwrt.org/releases/25.12.7/targets/mediatek/filogic/) on Linux/x86_64, or a separate personal Docker Engine. On an ARM Mac, the image runs as `linux/amd64` with emulation enabled. Do not use a work Docker context. The SDK needs the matching LuCI feed available to build the host tool `po2lmo` (`luci-base/host`).
 
 Create the signing key once, outside the repository, and keep it private:
 

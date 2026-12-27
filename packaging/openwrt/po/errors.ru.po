@@ -1,0 +1,292 @@
+# Russian translations of VPN Selector backend messages.
+msgid ""
+msgstr ""
+"Project-Id-Version: VPN Selector\n"
+"PO-Revision-Date: 2026-12-27 00:00+0000\n"
+"Last-Translator: VPN Selector contributors\n"
+"Language-Team: Russian\n"
+"Language: ru\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
+
+msgctxt "vpn-selector-errors"
+msgid "A legacy Xray instance was detected. Stop it and complete migration before refreshing the subscription."
+msgstr "Обнаружен прежний Xray. Остановите его и выполните миграцию перед обновлением подписки"
+
+msgctxt "vpn-selector-errors"
+msgid "Add the new URL as a separate subscription."
+msgstr "Добавьте новую ссылку отдельной подпиской"
+
+msgctxt "vpn-selector-errors"
+msgid "All VPN rules were disabled manually. Enable the rules you want to use in PBR."
+msgstr "Все правила VPN отключены вручную в PBR. Включите нужные правила в PBR."
+
+msgctxt "vpn-selector-errors"
+msgid "Another operation is in progress. Wait for it to finish."
+msgstr "Операция уже выполняется. Дождитесь завершения."
+
+msgctxt "vpn-selector-errors"
+msgid "Another request is being processed."
+msgstr "Другой запрос уже обрабатывается"
+
+msgctxt "vpn-selector-errors"
+msgid "Changes applied."
+msgstr "Изменения применены"
+
+msgctxt "vpn-selector-errors"
+msgid "Could not apply the PBR rules."
+msgstr "Не удалось применить правила PBR."
+
+msgctxt "vpn-selector-errors"
+msgid "Could not back up the PBR rules."
+msgstr "Не удалось сохранить копию правил PBR."
+
+msgctxt "vpn-selector-errors"
+msgid "Could not build the configuration. The pinned server may have been removed from the subscription."
+msgstr "Не удалось собрать конфигурацию. Возможно, закреплённый сервер удалён из подписки"
+
+msgctxt "vpn-selector-errors"
+msgid "Could not complete the operation. Check the VPN status."
+msgstr "Не удалось выполнить операцию. Проверьте состояние VPN."
+
+msgctxt "vpn-selector-errors"
+msgid "Could not create a device identifier."
+msgstr "Не удалось создать идентификатор устройства"
+
+msgctxt "vpn-selector-errors"
+msgid "Could not create the PBR recovery journal."
+msgstr "Не удалось создать журнал изменения PBR."
+
+msgctxt "vpn-selector-errors"
+msgid "Could not pause the PBR rules."
+msgstr "Не удалось приостановить правила PBR."
+
+msgctxt "vpn-selector-errors"
+msgid "Could not prepare Xray. The previous configuration was kept."
+msgstr "Не удалось подготовить Xray. Предыдущая конфигурация сохранена"
+
+msgctxt "vpn-selector-errors"
+msgid "Could not prepare the PBR change safely."
+msgstr "Не удалось подготовить безопасное изменение PBR."
+
+msgctxt "vpn-selector-errors"
+msgid "Could not prepare the PBR rules for applying."
+msgstr "Не удалось подготовить публикацию правил PBR."
+
+msgctxt "vpn-selector-errors"
+msgid "Could not prepare the subscription request."
+msgstr "Не удалось подготовить запрос подписки"
+
+msgctxt "vpn-selector-errors"
+msgid "Could not restore the PBR rules."
+msgstr "Не удалось восстановить правила PBR."
+
+msgctxt "vpn-selector-errors"
+msgid "Could not safely change the PBR rules."
+msgstr "Не удалось безопасно изменить правила PBR."
+
+msgctxt "vpn-selector-errors"
+msgid "Could not save the PBR rules."
+msgstr "Не удалось сохранить правила PBR."
+
+msgctxt "vpn-selector-errors"
+msgid "Could not save the settings."
+msgstr "Ошибка сохранения настроек"
+
+msgctxt "vpn-selector-errors"
+msgid "Could not save the update. The Xray configuration needs to be restored."
+msgstr "Ошибка сохранения. Требуется восстановление конфигурации Xray"
+
+msgctxt "vpn-selector-errors"
+msgid "Could not save the update. The previous configuration was restored."
+msgstr "Ошибка сохранения. Восстановлена предыдущая конфигурация"
+
+msgctxt "vpn-selector-errors"
+msgid "Could not verify PBR after switching. Check the PBR configuration and logs in LuCI."
+msgstr "Состояние PBR не подтверждено после переключения. Проверьте конфигурацию и журнал PBR в LuCI."
+
+msgctxt "vpn-selector-errors"
+msgid "Could not verify that PBR rules are active. Check the PBR service status."
+msgstr "Не удалось подтвердить работу правил PBR. Проверьте состояние службы PBR."
+
+msgctxt "vpn-selector-errors"
+msgid "Could not verify the VPN switch. Check PBR."
+msgstr "Не удалось подтвердить переключение VPN. Проверьте PBR"
+
+msgctxt "vpn-selector-errors"
+msgid "Enter a name of up to 80 characters."
+msgstr "Укажите название до 80 символов"
+
+msgctxt "vpn-selector-errors"
+msgid "Enter a valid HTTPS URL."
+msgstr "Нужна корректная HTTPS-ссылка"
+
+msgctxt "vpn-selector-errors"
+msgid "Invalid VPN switch parameters."
+msgstr "Некорректные параметры переключателя VPN"
+
+msgctxt "vpn-selector-errors"
+msgid "Invalid name."
+msgstr "Некорректное название"
+
+msgctxt "vpn-selector-errors"
+msgid "Invalid request."
+msgstr "Некорректный запрос"
+
+msgctxt "vpn-selector-errors"
+msgid "PBR did not apply the change. The previous rules were restored."
+msgstr "PBR не применил изменение. Предыдущие правила восстановлены."
+
+msgctxt "vpn-selector-errors"
+msgid "PBR has no routing rules for the selected VPN."
+msgstr "В PBR нет правил маршрутизации для выбранного VPN."
+
+msgctxt "vpn-selector-errors"
+msgid "PBR is not configured or is disabled."
+msgstr "Служба PBR не настроена или отключена."
+
+msgctxt "vpn-selector-errors"
+msgid "PBR settings changed. Apply or discard your PBR changes, then try again."
+msgstr "Настройки PBR изменились. Примените или отмените правки PBR, затем повторите."
+
+msgctxt "vpn-selector-errors"
+msgid "Paused rules were changed manually. Check your PBR settings."
+msgstr "Приостановленные правила изменены вручную. Проверьте настройки PBR."
+
+msgctxt "vpn-selector-errors"
+msgid "Start the VPN Selector Manager service to change VPN routing."
+msgstr "Запустите службу VPN Selector Manager для переключения."
+
+msgctxt "vpn-selector-errors"
+msgid "Subscription not found."
+msgstr "Подписка не найдена"
+
+msgctxt "vpn-selector-errors"
+msgid "Subscription updated."
+msgstr "Подписка обновлена"
+
+msgctxt "vpn-selector-errors"
+msgid "Switch to another subscription before changing these connection settings."
+msgstr "Для изменения подключения сначала выберите другую подписку"
+
+msgctxt "vpn-selector-errors"
+msgid "The VPN Selector Manager service is not running."
+msgstr "Служба VPN Selector Manager не запущена"
+
+msgctxt "vpn-selector-errors"
+msgid "The VPN interface is not configured in OpenWrt."
+msgstr "Интерфейс VPN не настроен в OpenWrt."
+
+msgctxt "vpn-selector-errors"
+msgid "The VPN interface name in the settings is invalid."
+msgstr "Некорректное имя VPN-интерфейса в настройках."
+
+msgctxt "vpn-selector-errors"
+msgid "The VPN switch is not configured. PBR must be running."
+msgstr "Переключатель не настроен: требуется работающий PBR."
+
+msgctxt "vpn-selector-errors"
+msgid "The active subscription was not found."
+msgstr "Активная подписка не найдена"
+
+msgctxt "vpn-selector-errors"
+msgid "The new PBR rules failed validation."
+msgstr "Проверка новых правил PBR не пройдена."
+
+msgctxt "vpn-selector-errors"
+msgid "The new servers failed the HTTPS check. The previous configuration was kept."
+msgstr "Новые серверы не прошли проверку HTTPS. Предыдущая конфигурация сохранена"
+
+msgctxt "vpn-selector-errors"
+msgid "The new servers were verified and applied."
+msgstr "Новые серверы проверены и применены"
+
+msgctxt "vpn-selector-errors"
+msgid "The operation failed. Check whether Xray is running."
+msgstr "Операция не выполнена. Проверьте доступность Xray"
+
+msgctxt "vpn-selector-errors"
+msgid "The saved subscription is invalid."
+msgstr "Некорректная сохранённая подписка"
+
+msgctxt "vpn-selector-errors"
+msgid "The server is not in the subscription."
+msgstr "Сервер отсутствует в подписке"
+
+msgctxt "vpn-selector-errors"
+msgid "The server list has not changed."
+msgstr "Список серверов не изменился"
+
+msgctxt "vpn-selector-errors"
+msgid "The subscription has no supported servers. The previous list was kept."
+msgstr "Подписка не содержит поддерживаемых серверов. Предыдущий список сохранён"
+
+msgctxt "vpn-selector-errors"
+msgid "The subscription is unavailable. The previous servers were kept."
+msgstr "Подписка недоступна. Предыдущие серверы сохранены"
+
+msgctxt "vpn-selector-errors"
+msgid "The subscription is up to date."
+msgstr "Подписка актуальна"
+
+msgctxt "vpn-selector-errors"
+msgid "There is not enough space to update safely."
+msgstr "Недостаточно места для безопасного обновления"
+
+msgctxt "vpn-selector-errors"
+msgid "This URL is already saved."
+msgstr "Эта ссылка уже сохранена"
+
+msgctxt "vpn-selector-errors"
+msgid "Unknown operation."
+msgstr "Неизвестная операция"
+
+msgctxt "vpn-selector-errors"
+msgid "Unsupported PBR rule. Check your PBR settings."
+msgstr "Неподдерживаемое правило PBR. Проверьте настройки PBR."
+
+msgctxt "vpn-selector-errors"
+msgid "VPN Selector did not provide a recognized message."
+msgstr "VPN Selector не сообщил подробности."
+
+msgctxt "vpn-selector-errors"
+msgid "VPN routing rules are active."
+msgstr "Правила маршрутизации через VPN включены."
+
+msgctxt "vpn-selector-errors"
+msgid "VPN routing rules are paused."
+msgstr "Правила маршрутизации через VPN приостановлены."
+
+msgctxt "vpn-selector-errors"
+msgid "VPN rules changed while paused. Check your PBR settings."
+msgstr "Настройки правил VPN изменились во время паузы. Проверьте настройки PBR."
+
+msgctxt "vpn-selector-errors"
+msgid "VPN rules enabled."
+msgstr "Правила VPN включены."
+
+msgctxt "vpn-selector-errors"
+msgid "VPN rules paused."
+msgstr "Правила VPN приостановлены."
+
+msgctxt "vpn-selector-errors"
+msgid "Xray did not start with the new configuration. The update was rolled back."
+msgstr "Новая конфигурация не запустилась. Выполнен откат"
+
+msgctxt "vpn-selector-errors"
+msgid "Xray did not start with the new configuration. Xray recovery is needed."
+msgstr "Новая конфигурация не запустилась. Требуется восстановление Xray"
+
+msgctxt "vpn-selector-errors"
+msgid "Xray rejected the new settings. The previous servers were kept."
+msgstr "Xray не принял новые параметры. Предыдущие серверы сохранены"
+
+msgctxt "vpn-selector-errors"
+msgid "You can save up to 12 subscriptions."
+msgstr "Можно хранить до 12 подписок"
+
+msgctxt "vpn-selector-errors"
+msgid "You cannot delete the active subscription."
+msgstr "Нельзя удалить активную подписку"

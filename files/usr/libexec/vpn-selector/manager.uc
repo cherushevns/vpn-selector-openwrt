@@ -1,8 +1,9 @@
 import * as fs from 'fs';
 import { vpn_status, vpn_set } from './routing.uc';
 import { parse_subscription, build_config, choose } from './model.uc';
-import { normalize_settings, select_subscription, change_subscription, valid_url, subscription_host } from './subscriptions.uc';
+import { normalize_settings, select_subscription, change_subscription, subscription_error, valid_url, subscription_host } from './subscriptions.uc';
 
+const RPC_ERROR = 'Could not complete the operation. Check the VPN status.';
 const BASE = '/etc/vpn-selector', RUN = '/tmp/vpn-selector';
 function read(path, fallback) { try { return json(fs.readfile(path)); } catch (e) { return fallback; } }
 function save(path, value) {
@@ -82,7 +83,7 @@ function status() {
  let vpn=vpn_status(s);
  if (vpn.vpn_available && !worker_running()) {
   vpn.vpn_available=false;
-  vpn.vpn_message='Запустите службу VPN Selector Manager для переключения.';
+  vpn.vpn_message='Start the VPN Selector Manager service to change VPN routing.';
  }
  return {
   vpn_enabled:vpn.vpn_enabled, vpn_available:vpn.vpn_available, vpn_message:vpn.vpn_message,
@@ -104,28 +105,28 @@ function status() {
 }
 
 function queue(args) {
- if (type(args)!='object' || type(args.action)!='string') return {error:'Некорректный запрос'};
+ if (type(args)!='object' || type(args.action)!='string') return {error:'Invalid request.'};
  if (index(['vpn_enable','vpn_disable'],args.action)>=0) {
   for (let key in keys(args)) {
    if (key=='action' || key=='ubus_rpc_session' || (index(['id','url','name','device'],key)>=0 && args[key]==='')) continue;
-   return {error:'Некорректные параметры переключателя VPN'};
+   return {error:'Invalid VPN switch parameters.'};
   }
   let vpn=vpn_status(settings());
   if (!vpn.vpn_available) return {error:vpn.vpn_message};
  }
- if (!worker_running()) return {error:'Служба VPN Selector Manager не запущена'};
- if (fs.stat(RUN+'/request.json') || fs.stat(RUN+'/job.json')) return {error:'Операция уже выполняется. Дождитесь завершения.'};
- if (index(['refresh','auto','manual','probe','switch-subscription','add-subscription','edit-subscription','delete-subscription','vpn_enable','vpn_disable'],args.action)<0) return {error:'Неизвестная операция'};
- if (args.action=='manual'&&!node_exists(catalog(),args.id)) return {error:'Сервер отсутствует в подписке'};
+ if (!worker_running()) return {error:'The VPN Selector Manager service is not running.'};
+ if (fs.stat(RUN+'/request.json') || fs.stat(RUN+'/job.json')) return {error:'Another operation is in progress. Wait for it to finish.'};
+ if (index(['refresh','auto','manual','probe','switch-subscription','add-subscription','edit-subscription','delete-subscription','vpn_enable','vpn_disable'],args.action)<0) return {error:'Unknown operation.'};
+ if (args.action=='manual'&&!node_exists(catalog(),args.id)) return {error:'The server is not in the subscription.'};
  if(index(['add-subscription','edit-subscription','delete-subscription'],args.action)>=0) {
-  try { change_subscription(settings(),args); } catch(e) { return {error:''+e}; }
+  try { change_subscription(settings(),args); } catch(e) { return {error:subscription_error(e,RPC_ERROR)}; }
  }
  if(args.action=='switch-subscription') {
-  try { select_subscription(settings(),args.id); } catch(e) { return {error:''+e}; }
+  try { select_subscription(settings(),args.id); } catch(e) { return {error:subscription_error(e,RPC_ERROR)}; }
  }
- if(args.action=='refresh'&&args.url)return {error:'Добавьте новую ссылку отдельной подпиской'};
+ if(args.action=='refresh'&&args.url)return {error:'Add the new URL as a separate subscription.'};
  if (args.url) {
-  if (!valid_url(args.url)) return {error:'Нужна корректная HTTPS-ссылка'};
+  if (!valid_url(args.url)) return {error:'Enter a valid HTTPS URL.'};
  }
  save(RUN+'/request.json',{action:args.action,id:args.id||'',url:args.url||'',name:args.name||'',device:args.device||'',created:time()});
  return {ok:true};
@@ -191,6 +192,6 @@ try {
   let args=json(input||'{}'); print(sprintf('%J\n',ARGV[1]=='status'?status():queue(args)));
  } else die('Unknown command');
 } catch(e) {
- if(command=='rpc') print(sprintf('%J\n',{error:'Не удалось выполнить операцию. Проверьте состояние VPN.'}));
+ if(command=='rpc') print(sprintf('%J\n',{error:RPC_ERROR}));
  else { fs.stderr.write('vpn-selector: '+e+'\n'); exit(1); }
 }
