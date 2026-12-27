@@ -95,7 +95,14 @@ The APK provides a SOCKS5 proxy. It does not redirect client traffic on its own.
 
 Use the official [OpenWrt 25.12.7 SDK for mediatek/filogic](https://downloads.openwrt.org/releases/25.12.7/targets/mediatek/filogic/) on Linux/x86_64, or a separate personal Docker Engine. On an ARM Mac, the image runs as `linux/amd64` with emulation enabled. Do not use a work Docker context. The SDK needs the matching LuCI feed available to build the host tool `po2lmo` (`luci-base/host`).
 
-Create the signing key once, outside the repository, and keep it private:
+For a native build, verify the OpenWrt `sha256sums` GPG signature and the SDK archive's checksum. From the extracted SDK directory, prepare its configured feeds:
+
+```sh
+./scripts/feeds update -a
+./scripts/feeds install -p luci luci-base
+```
+
+The Docker wrapper prepares these feeds in its disposable container and pins the official image by digest. Create the signing key once, outside the repository, and keep it private:
 
 ```sh
 mkdir -m 700 ~/.vpn-selector-signing
@@ -105,4 +112,4 @@ export APK_SIGNING_KEY="$HOME/.vpn-selector-signing/key.pem"
 # Or: ./packaging/build-apk.sh --docker-context PERSONAL_CONTEXT
 ```
 
-For a native build, first verify the OpenWrt `sha256sums` GPG signature and the SDK archive's checksum. The Docker build pins the official image by digest. The `out/` directory contains the APK, the **public** PEM, `SHA256SUMS`, and `SOURCES.sha256`. Never publish the private key or `/etc/vpn-selector/`. For a new upgrade release, increment the package version or release in `packaging/openwrt/Makefile`.
+The `out/` directory contains the APK, the **public** PEM, `SHA256SUMS`, and `SOURCES.sha256`. Never publish the private key or `/etc/vpn-selector/`. For a new upgrade release, increment the package version or release in `packaging/openwrt/Makefile`.

@@ -33,6 +33,12 @@ case "$1" in
 		  --entrypoint /bin/bash \
 		  --mount "type=bind,source=$stage/input,target=/inputs,readonly" \
 		  "$image" -ec '
+			# Prepare the same SDK feeds as a native build, before reading the key.
+			cd /builder
+			umask 022
+			if [ ! -x ./scripts/feeds ]; then ./setup.sh >&2; fi
+			./scripts/feeds update -a >&2
+			./scripts/feeds install -p luci luci-base >&2
 			umask 077
 			key=$(mktemp)
 			out=$(mktemp -d)
