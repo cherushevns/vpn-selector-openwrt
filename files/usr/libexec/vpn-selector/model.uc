@@ -9,14 +9,25 @@ export function canonical(v) {
  return sprintf('%J', v);
 }
 
+const max_servers = 512;
+export const import_errors = {
+ size: 'Subscription exceeds 8 MiB',
+ format: 'Expected an Xray JSON subscription',
+ profiles: 'Subscription exceeds 256 profiles',
+ servers: 'Subscription exceeds ' + max_servers + ' unique servers',
+ empty: 'No usable servers'
+};
+
 export function parse_subscription(body) {
- if (length(body) > 8388608) die('Subscription exceeds 8 MiB');
- let profiles = json(body);
+ if (length(body) > 8388608) die(import_errors.size);
+ let profiles;
+ try { profiles = json(body); } catch (e) { die(import_errors.format); }
  if (type(profiles) == 'object' && type(profiles.outbounds) == 'array') profiles = [profiles];
- if (type(profiles) != 'array' || !length(profiles) || length(profiles) > 256) die('Expected an Xray JSON subscription');
+ if (type(profiles) != 'array') die(import_errors.format);
+ if (length(profiles) > 256) die(import_errors.profiles);
  let nodes = [], seen = {}, skipped = 0;
  for (let profile in profiles) {
-  if (type(profile) != 'object' || type(profile.outbounds) != 'array') die('Invalid profile');
+  if (type(profile) != 'object' || type(profile.outbounds) != 'array') die(import_errors.format);
   let label = trim(profile.remarks || profile.name || 'VPN');
   if (type(label) != 'string' || length(label) > 400) die('Invalid profile name');
   let proxies = filter(profile.outbounds, o => index(['vless', 'vmess', 'trojan', 'shadowsocks', 'hysteria'], o.protocol) >= 0);
@@ -24,7 +35,7 @@ export function parse_subscription(body) {
    let o = json(sprintf('%J', original));
    let old_tag = o.tag || 'proxy'; delete o.tag;
    // Import connection data only. Subscription DNS, routes and listeners never reach the router.
-   for (let key in keys(o)) if (index(['protocol', 'settings', 'streamSettings', 'mux'], key) < 0) die('Unsupported outbound field: ' + key);
+   for (let key in keys(o)) if (index(['protocol', 'settings', 'streamSettings', 'mux'], key) < 0) die('Unsupported outbound field');
    let stream = o.streamSettings || {};
    if (stream.sockopt?.dialerProxy || o.proxySettings || o.sendThrough) die('Chained outbounds require explicit support');
    if (index(['tcp', 'raw', 'ws', 'xhttp', 'splithttp', 'grpc', 'httpupgrade', 'hysteria'], stream.network || 'tcp') < 0) die('Unsupported transport');
@@ -42,12 +53,13 @@ export function parse_subscription(body) {
     if (length(proxies) == 1) n.name = label;
     continue;
    }
+   // Count only new connections, even when aliases follow the last allowed server.
+   if (length(nodes) >= max_servers) die(import_errors.servers);
    seen[id] = length(nodes); o.tag = id;
    push(nodes, { id, name, aliases: [label], protocol: o.protocol, transport: stream.network || 'tcp', security: stream.security || 'none', outbound: o });
   }
  }
- if (!length(nodes)) die('No usable servers. Provider may require device registration or subscription renewal.');
- if (length(nodes) > 192) die('Too many servers for this router (maximum 192)');
+ if (!length(nodes)) die(import_errors.empty);
  nodes = sort(nodes, (a,b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
  return { version: 1, profiles: length(profiles), skipped, revision: sha256(canonical(nodes)), nodes };
 }

@@ -4,7 +4,7 @@ VPN Selector is a LuCI app that imports Xray JSON subscriptions over HTTPS, moni
 
 ## Router compatibility
 
-**Use one signed APK for all supported OpenWrt 25.12.7 targets.** Version 1.0.5 is a `noarch` package. LuCI and the manager run as scripts. The first configured start selects the appropriate Linux [Xray release](https://github.com/XTLS/Xray-core/releases/tag/v26.10.31) using the OpenWrt userspace ABI. The package requires APK and does not support OpenWrt 24.10 (`opkg`).
+**Use one signed APK for all supported OpenWrt 25.12.7 targets.** Version 1.0.6 is a `noarch` package. LuCI and the manager run as scripts. The first configured start selects the appropriate Linux [Xray release](https://github.com/XTLS/Xray-core/releases/tag/v26.10.31) using the OpenWrt userspace ABI. The package requires APK and does not support OpenWrt 24.10 (`opkg`).
 
 Before installing, run `grep '^DISTRIB_ARCH=' /etc/openwrt_release` on your router. Compare that value with the table below. `uname -m` alone cannot distinguish the two MIPS byte orders.
 
@@ -23,7 +23,7 @@ Before installing, run `grep '^DISTRIB_ARCH=' /etc/openwrt_release` on your rout
 
 After installation, run `/usr/libexec/vpn-selector/xray-bootstrap --platform` to see the selected archive and executable without starting the VPN or downloading Xray. APK can install a `noarch` package on an unsupported router. The [platform selector](packaging/openwrt/xray-platform) rejects unlisted architectures before downloading or running a core.
 
-The 1.0.5 build covers 26 OpenWrt package architectures. We tested the full install, Xray startup check and uninstall on OpenWrt 25.12.7 under QEMU for ARM64, ARMv7, x86-64, x86 with SSE2, MIPS32 and MIPS32 little-endian. We also tested the 1.0.4 upgrade on ARM64. For the other CPU families we checked the pinned executables and a sample configuration under emulation. These checks do not cover every physical router or VPN provider.
+Version 1.0.6 supports the same 26 OpenWrt package architectures as 1.0.5. We tested fresh installs, Xray startup checks and uninstall on OpenWrt 25.12.7 under QEMU for ARM64 and x86-64. We also tested the upgrade from 1.0.4 on ARM64. For 1.0.5 we ran the full installation tests on ARMv7, x86 with SSE2, MIPS32 and MIPS32 little-endian as well. For the other CPU families we checked the pinned executables and a sample configuration under emulation. These checks do not cover every physical router or VPN provider.
 
 MIPS64 is excluded. The upstream 64-bit binaries failed to start on both QEMU Malta OpenWrt images. The 32-bit softfloat binaries are for MIPS32 systems only.
 
@@ -33,7 +33,7 @@ Starting with 1.0.4, VPN Selector follows LuCI’s effective language. Select Ru
 
 ## Supported subscription formats
 
-Enter an **HTTPS subscription URL that returns native Xray JSON**. The response can be a single profile with an `outbounds` array or a JSON array of profiles, each with its own `outbounds` array. The selector imports proxy connection settings, not the provider's DNS, routing rules, or listeners. Responses are limited to 8 MiB, 256 profiles, and 192 unique usable servers.
+Enter an **HTTPS subscription URL that returns native Xray JSON**. The response can be a single profile with an `outbounds` array or a JSON array of profiles, each with its own `outbounds` array. The selector imports proxy connection settings, not the provider's DNS, routing rules, or listeners. Responses are limited to 8 MiB, 256 profiles, and 512 unique usable servers. Repeated entries for the same connection count once. If a limit is exceeded, LuCI identifies the limit and keeps the previous list in full. Large lists need more RAM during Xray validation and health checks.
 
 | | Accepted by the importer |
 | --- | --- |
@@ -47,11 +47,11 @@ The protocol and transport lists are not a guarantee that every combination work
 
 ## Install on a fresh router
 
-1. Download `luci-app-vpn-selector-1.0.5-r1.apk`, `vpn-selector-signing.pem`, and `SHA256SUMS` from [GitHub Releases](https://github.com/cherushevns/vpn-selector-openwrt/releases). Verify the SHA-256 fingerprint of the PEM file against a trusted source, such as a previously saved publisher fingerprint. A checksum downloaded alongside the key does not establish trust in it. This is the project's key, not an OpenWrt key.
+1. Download `luci-app-vpn-selector-1.0.6-r1.apk`, `vpn-selector-signing.pem`, and `SHA256SUMS` from [GitHub Releases](https://github.com/cherushevns/vpn-selector-openwrt/releases). Verify the SHA-256 fingerprint of the PEM file against a trusted source, such as a previously saved publisher fingerprint. A checksum downloaded alongside the key does not establish trust in it. This is the project's key, not an OpenWrt key.
 2. Copy the three files to the router's `/tmp`. Replace the username and address below as needed:
 
    ```sh
-   scp -O luci-app-vpn-selector-1.0.5-r1.apk vpn-selector-signing.pem SHA256SUMS root@ROUTER:/tmp/
+   scp -O luci-app-vpn-selector-1.0.6-r1.apk vpn-selector-signing.pem SHA256SUMS root@ROUTER:/tmp/
    ```
 
 3. In an SSH session on the router:
@@ -61,9 +61,9 @@ The protocol and transport lists are not a guarantee that every combination work
    sha256sum -c SHA256SUMS &&
      cp vpn-selector-signing.pem /etc/apk/keys/vpn-selector-signing.pem &&
      chmod 644 /etc/apk/keys/vpn-selector-signing.pem &&
-     apk verify ./luci-app-vpn-selector-1.0.5-r1.apk &&
+     apk verify ./luci-app-vpn-selector-1.0.6-r1.apk &&
      apk update &&
-     apk add ./luci-app-vpn-selector-1.0.5-r1.apk
+     apk add ./luci-app-vpn-selector-1.0.6-r1.apk
    ```
 
 4. Enable and start the services on the router:
@@ -110,11 +110,11 @@ The APK provides a SOCKS5 proxy. It does not redirect client traffic on its own.
 
 ## Upgrade, migrate, or uninstall
 
-For an upgrade from 1.0.4, keep the trusted project key already on the router. Back up `/etc/vpn-selector/` privately. Copy the new APK and `SHA256SUMS` to `/tmp`. The update restarts enabled selector services and may briefly interrupt VPN connections.
+For an upgrade from 1.0.4 or 1.0.5, keep the trusted project key already on the router. Back up `/etc/vpn-selector/` privately. Copy the new APK and `SHA256SUMS` to `/tmp`. The update restarts enabled selector services and may briefly interrupt VPN connections.
 
 ```sh
 cd /tmp
-pkg=luci-app-vpn-selector-1.0.5-r1.apk
+pkg=luci-app-vpn-selector-1.0.6-r1.apk
 grep -F "  $pkg" SHA256SUMS | sha256sum -c - &&
   apk verify "./$pkg" &&
   apk add "./$pkg" &&
@@ -151,5 +151,7 @@ The `out/` directory contains the APK, the **public** PEM, `SHA256SUMS`, and `SO
 ### Testing the release
 
 Run `node --test tests/*.test.js` and `sh tests/rpc_refresh_interval.sh`. To verify every pinned archive and executable, set `XRAY_RELEASE_DIR` to a directory with the original Linux ZIPs from the Xray release and install `unzip`. Set `LUCI_BOOTSTRAP_DIR` to the LuCI Bootstrap CSS directory for full theme coverage.
+
+On a disposable OpenWrt instance with the package installed, run `sh tests/subscription_import.sh` to test the parser and the worker’s error handling with local fixtures. If the Xray core is already cached, the test also validates a configuration with 512 servers.
 
 The [APK smoke test](packaging/tests/apk-smoke.sh) installs and removes packages. Run it **only on a disposable OpenWrt instance** with official feeds and network access. Set `VPN_SELECTOR_DISPOSABLE_ROOT=yes` and `VPN_SELECTOR_TEST_XRAY=yes`, then pass the APK and public key paths to the script. Supply a newer APK as a third argument to check an upgrade.

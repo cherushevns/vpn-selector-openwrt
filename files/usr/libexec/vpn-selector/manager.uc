@@ -1,14 +1,17 @@
 import * as fs from 'fs';
 import { vpn_status, vpn_set } from './routing.uc';
-import { parse_subscription, build_config, choose } from './model.uc';
+import { import_errors, parse_subscription, build_config, choose } from './model.uc';
 import { normalize_settings, select_subscription, change_subscription, subscription_error, valid_url, subscription_host } from './subscriptions.uc';
 
 const RPC_ERROR = 'Could not complete the operation. Check the VPN status.';
 const BASE = '/etc/vpn-selector', RUN = '/tmp/vpn-selector';
 function read(path, fallback) { try { return json(fs.readfile(path)); } catch (e) { return fallback; } }
 function save(path, value) {
- let temp = path + '.new';
- if (!fs.writefile(temp, sprintf('%J\n', value))) die('Cannot write state');
+ let temp = path + '.new', data = sprintf('%J\n', value);
+ if (fs.writefile(temp, data) !== length(data)) {
+  fs.unlink(temp);
+  die('Cannot write state');
+ }
  fs.chmod(temp, 0600);
  if (!fs.rename(temp, path)) die('Cannot commit state');
 }
@@ -137,7 +140,21 @@ try {
  if (command=='migrate') save_settings(settings());
  else if (command=='sync-candidate') save(RUN+'/candidate-settings.json',normalize_settings(read(RUN+'/candidate-settings.json',{})));
  else if (command=='import') {
-  let c=parse_subscription(fs.readfile(ARGV[1])); save(ARGV[2],c); print(length(c.nodes),'\n');
+  let body=fs.readfile(ARGV[1]), c;
+  if (body == null) die('Cannot read subscription');
+  try { c=parse_subscription(body); }
+  catch (e) {
+   // Only exit codes cross into the worker. Never forward provider data to LuCI.
+   let reason=''+e;
+   if (reason == import_errors.empty) exit(10);
+   if (reason == import_errors.servers) exit(11);
+   if (reason == import_errors.profiles) exit(12);
+   if (reason == import_errors.size) exit(13);
+   if (reason == import_errors.format) exit(14);
+   exit(15);
+  }
+  try { save(ARGV[2],c); } catch (e) { exit(16); }
+  print(length(c.nodes),'\n');
  } else if (command=='build') {
   let c=read(ARGV[1],null),s=read(ARGV[2],{});
   if (!c || !length(c.nodes)) die('Empty catalog');

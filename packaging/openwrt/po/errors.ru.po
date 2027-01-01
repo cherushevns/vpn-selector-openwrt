@@ -220,6 +220,34 @@ msgid "The server list has not changed."
 msgstr "Список серверов не изменился"
 
 msgctxt "vpn-selector-errors"
+msgid "The subscription exceeds the limit of 512 unique servers. The previous list was kept."
+msgstr "В подписке больше 512 уникальных серверов. Предыдущий список сохранён"
+
+msgctxt "vpn-selector-errors"
+msgid "The subscription exceeds the limit of 256 profiles. The previous list was kept."
+msgstr "В подписке больше 256 профилей. Предыдущий список сохранён"
+
+msgctxt "vpn-selector-errors"
+msgid "The subscription exceeds 8 MiB. The previous list was kept."
+msgstr "Размер подписки превышает 8 МиБ. Предыдущий список сохранён"
+
+msgctxt "vpn-selector-errors"
+msgid "Expected Xray JSON with an outbounds array in each profile. The previous list was kept."
+msgstr "Ожидался JSON в формате Xray с массивом outbounds в каждом профиле. Предыдущий список сохранён"
+
+msgctxt "vpn-selector-errors"
+msgid "A server configuration is invalid or unsupported. The previous list was kept."
+msgstr "В подписке есть неверная или неподдерживаемая конфигурация сервера. Предыдущий список сохранён"
+
+msgctxt "vpn-selector-errors"
+msgid "Could not save the new server list. The previous list was kept."
+msgstr "Не удалось сохранить новый список серверов. Предыдущий список сохранён"
+
+msgctxt "vpn-selector-errors"
+msgid "Could not import the subscription. The previous list was kept."
+msgstr "Не удалось импортировать подписку. Предыдущий список сохранён"
+
+msgctxt "vpn-selector-errors"
 msgid "The subscription has no supported servers. The previous list was kept."
 msgstr "Подписка не содержит поддерживаемых серверов. Предыдущий список сохранён"
 

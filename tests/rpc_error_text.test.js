@@ -22,6 +22,11 @@ const english = (id, context) => {
 const russian = (id, context) => dictionary.get(english(id, context));
 
 assert.ok(dictionary.size > 60);
+const worker = fs.readFileSync(path.join(root, 'files/usr/libexec/vpn-selector/worker'), 'utf8');
+for (const [, message] of worker.matchAll(/update_fail '([^']+)'/g)) {
+ assert.equal(translate(message, english), message);
+ assert.equal(translate(message, russian), dictionary.get(message));
+}
 for (const [id, ru] of dictionary) {
  assert.equal(translate(id, english), id);
  assert.equal(translate(id, russian), ru);

@@ -51,14 +51,28 @@ refresh() {
   update_fail 'A legacy Xray instance was detected. Stop it and complete migration before refreshing the subscription.'; return 1
  fi
  manager prepare-fetch || { update_fail 'Could not prepare the subscription request.'; return 1; }
- if ! curl --fail --silent --show-error --location --max-redirs 3 \
+ curl --fail --silent --show-error --location --max-redirs 3 \
   --proto '=https' --proto-redir '=https' --connect-timeout 10 --max-time 60 \
-  --max-filesize 8388608 --config "$RUN/fetch.conf" -o "$RUN/body.json" 2>"$RUN/fetch-error.log"; then
-  update_fail 'The subscription is unavailable. The previous servers were kept.'; return 1
- fi
- if ! manager import "$RUN/body.json" "$RUN/candidate-catalog.json" >"$RUN/import.log" 2>&1; then
-  update_fail 'The subscription has no supported servers. The previous list was kept.'; return 1
- fi
+  --max-filesize 8388608 --config "$RUN/fetch.conf" -o "$RUN/body.json" 2>"$RUN/fetch-error.log" || {
+  case "$?" in
+   63) update_fail 'The subscription exceeds 8 MiB. The previous list was kept.';;
+   *) update_fail 'The subscription is unavailable. The previous servers were kept.';;
+  esac
+  return 1
+ }
+ manager import "$RUN/body.json" "$RUN/candidate-catalog.json" >"$RUN/import.log" 2>&1 || {
+  case "$?" in
+   10) update_fail 'The subscription has no supported servers. The previous list was kept.';;
+   11) update_fail 'The subscription exceeds the limit of 512 unique servers. The previous list was kept.';;
+   12) update_fail 'The subscription exceeds the limit of 256 profiles. The previous list was kept.';;
+   13) update_fail 'The subscription exceeds 8 MiB. The previous list was kept.';;
+   14) update_fail 'Expected Xray JSON with an outbounds array in each profile. The previous list was kept.';;
+   15) update_fail 'A server configuration is invalid or unsupported. The previous list was kept.';;
+   16) update_fail 'Could not save the new server list. The previous list was kept.';;
+   *) update_fail 'Could not import the subscription. The previous list was kept.';;
+  esac
+  return 1
+ }
  old_revision=$(jq -r '.revision // ""' "$BASE/catalog.json" 2>/dev/null)
  new_revision=$(jq -r '.revision' "$RUN/candidate-catalog.json")
  old_subscription=$(jq -r '.active_subscription // ""' "$BASE/settings.json")
